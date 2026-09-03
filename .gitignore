@@ -102,3 +102,6 @@ InitTestScene*.unity*
 .plastic/plastic.wktree
 .plastic/plastic.changes
 /.plastic
+ProjectSettings/VersionControlSettings.asset
+.plastic/plastic.wktree
+.plastic/plastic.changes

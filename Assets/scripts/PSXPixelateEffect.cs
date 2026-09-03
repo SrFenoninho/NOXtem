@@ -11,18 +11,18 @@ public class PSXPixelateEffect : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Resolução Retro PSX")]
+    [Header("Retro PSX Resolution")]
 
 
 
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
-    [Tooltip("Escala da resolução do ecrã (0.2 = 240p pixéis gigantes, 0.4 = 480p, 1.0 = HD Normal)")]
+    [Tooltip("Screen resolution scale (0.2 = 240p giant pixels, 0.4 = 480p, 1.0 = full HD)")]
     [Range(0.1f, 1f)]
     public float pixelScale = 0.3f;
 
-    [Header("Ativação")]
+    [Header("Enable")]
     public bool enablePixelation = true;
 
 

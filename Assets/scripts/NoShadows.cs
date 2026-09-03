@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// NoShadows - Desativa a projeção e/ou receção de sombras em qualquer objeto (e filhos).
-/// Adiciona este script a qualquer objeto no Inspector para remover as suas sombras.
+/// NoShadows — Disables shadow casting and/or receiving on any object (including children).
+/// Add this script to any object in the Inspector to remove its shadows.
 /// </summary>
 public class NoShadows : MonoBehaviour
 {
@@ -11,13 +11,13 @@ public class NoShadows : MonoBehaviour
     //  INSPECTOR
     // ---------------------------------------------
     [Header("Shadow Settings")]
-    [Tooltip("Imede o objeto de projetar sombras no chão/paredes")]
+    [Tooltip("Prevents the object from casting shadows onto the ground/walls")]
     public bool disableCastShadows = true;
 
-    [Tooltip("Impede o objeto de receber sombras de outros objetos")]
+    [Tooltip("Prevents the object from receiving shadows from other objects")]
     public bool disableReceiveShadows = false;
 
-    [Tooltip("Aplicar também a todos os objetos filhos em hierarquia")]
+    [Tooltip("Apply to all child objects in the hierarchy as well")]
     public bool applyToChildren = true;
 
     // ---------------------------------------------

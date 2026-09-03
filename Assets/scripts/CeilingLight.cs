@@ -9,18 +9,18 @@ public class CeilingLight : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Configuração da Lâmpada do Teto")]
+    [Header("Ceiling Light Configuration")]
     public bool startPowered = false;
     public float targetIntensity = 3.0f;
     public float targetRange = 10.0f;
 
     public Color lightColor = new Color(1.0f, 0.95f, 0.8f);
 
-    [Header("Efeito ao Ligar a Energia")]
+    [Header("Power-On Flicker Effect")]
     public bool flickerOnPowerUp = true;
     public AudioClip powerUpFlickerSound;
 
-    [Header("Brilho Retro PSX")]
+    [Header("PSX Retro Flare")]
     public bool addPSXFlare = true;
 
 

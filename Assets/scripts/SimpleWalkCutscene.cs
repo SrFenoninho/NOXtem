@@ -9,37 +9,42 @@ public class SimpleWalkCutscene : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Início Automático")]
+    [Header("Auto Start")]
 
 
 
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
-    [Tooltip("Liga isto para a cena iniciar a caminhada automaticamente mal abre!")]
-    public bool iniciarLogoNoStart = true;
+    [Tooltip("Enable to start the walk automatically when the scene opens")]
+    [UnityEngine.Serialization.FormerlySerializedAs("iniciarLogoNoStart")]
+    public bool startOnLoad = true;
 
-    [Header("Objetos Principais")]
-    [Tooltip("Arrasta o teu Player (o objeto que tem o CharacterController e o FPMove)")]
+    [Header("Main Objects")]
+    [Tooltip("Drag your Player object here (the one with the CharacterController and FPMove)")]
 
-    public GameObject jogador;
+    [UnityEngine.Serialization.FormerlySerializedAs("jogador")]
+    public GameObject player;
 
-    [Tooltip("O objeto secreto que vai aparecer quando o jogador parar")]
-    public GameObject objetoARevelar;
+    [Tooltip("The secret object to reveal when the player stops")]
+    [UnityEngine.Serialization.FormerlySerializedAs("objetoARevelar")]
+    public GameObject objectToReveal;
 
-    [Header("Bloqueio de Controlos (Opcional)")]
-    [Tooltip("Podes arrastar aqui outros scripts que queiras desligar (ex: Inventory). O script já deteta o FPMove/TPMove sozinho!")]
-    public MonoBehaviour[] outrosScriptsParaDesligar;
+    [Header("Control Lock (Optional)")]
+    [Tooltip("Drag other scripts here to disable them (e.g. Inventory). FPMove/TPMove are detected automatically")]
+    public MonoBehaviour[] otherScriptsToDisable;
 
-    [Header("Definições da Caminhada")]
-    [Tooltip("Quantos segundos o jogador vai andar sozinho?")]
-    public float tempoDeCaminhada = 5f;
-    [Tooltip("Qual a velocidade do passo automático?")]
-    public float velocidade = 3f;
+    [Header("Walk Settings")]
+    [Tooltip("How many seconds the player walks automatically")]
+    [UnityEngine.Serialization.FormerlySerializedAs("tempoDeCaminhada")]
+    public float walkDuration = 5f;
+    [Tooltip("Automatic step speed")]
+    [UnityEngine.Serialization.FormerlySerializedAs("velocidade")]
+    public float walkSpeed = 3f;
 
 
-    private bool jaTocou = false;
-    private CharacterController controlador;
+    private bool hasPlayed = false;
+    private CharacterController controller;
 
     private MonoBehaviour fpMoveScript;
     private MonoBehaviour tpMoveScript;
@@ -53,38 +58,32 @@ public class SimpleWalkCutscene : MonoBehaviour
     // ---------------------------------------------
     void Start()
     {
-        if (jogador == null)
+        if (player == null)
         {
             GameObject p = GameObject.FindGameObjectWithTag("Player");
-            if (p != null) jogador = p;
+            if (p != null) player = p;
         }
 
-        if (jogador != null)
+        if (player != null)
         {
-            controlador = jogador.GetComponent<CharacterController>();
+            controller = player.GetComponent<CharacterController>();
 
-            fpMoveScript = jogador.GetComponent("FPMove") as MonoBehaviour;
-            tpMoveScript = jogador.GetComponent("TPMove") as MonoBehaviour;
+            fpMoveScript = player.GetComponent("FPMove") as MonoBehaviour;
+            tpMoveScript = player.GetComponent("TPMove") as MonoBehaviour;
         }
 
-        if (objetoARevelar != null)
-        {
-            objetoARevelar.SetActive(false);
-        }
+        if (objectToReveal != null)
+            objectToReveal.SetActive(false);
 
-        if (iniciarLogoNoStart)
-        {
-            IniciarCutscene();
-        }
+        if (startOnLoad)
+            StartCutscene();
     }
 
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.gameObject == jogador && !jaTocou)
-        {
-            IniciarCutscene();
-        }
+        if (other.gameObject == player && !hasPlayed)
+            StartCutscene();
     }
 
 
@@ -93,12 +92,10 @@ public class SimpleWalkCutscene : MonoBehaviour
     // ---------------------------------------------
     //  PUBLIC METHODS
     // ---------------------------------------------
-    public void IniciarCutscene()
+    public void StartCutscene()
     {
-        if (!jaTocou)
-        {
-            StartCoroutine(SequenciaCutscene());
-        }
+        if (!hasPlayed)
+            StartCoroutine(CutsceneSequence());
     }
 
 
@@ -107,19 +104,16 @@ public class SimpleWalkCutscene : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
-    IEnumerator SequenciaCutscene()
+    IEnumerator CutsceneSequence()
     {
-        jaTocou = true;
+        hasPlayed = true;
 
-        if (jogador == null)
-        {
-            yield break;
-        }
+        if (player == null) yield break;
 
         if (fpMoveScript != null) fpMoveScript.enabled = false;
         if (tpMoveScript != null) tpMoveScript.enabled = false;
 
-        foreach (var script in outrosScriptsParaDesligar)
+        foreach (var script in otherScriptsToDisable)
         {
             if (script != null) script.enabled = false;
         }
@@ -128,24 +122,22 @@ public class SimpleWalkCutscene : MonoBehaviour
         Cursor.visible = false;
 
         float timer = 0f;
-        while (timer < tempoDeCaminhada)
+        while (timer < walkDuration)
         {
             timer += Time.deltaTime;
 
-            if (controlador != null && controlador.enabled)
+            if (controller != null && controller.enabled)
             {
-                Vector3 direcao = Camera.main != null ? Camera.main.transform.forward : jogador.transform.forward;
-                direcao.y = 0;
-                direcao.Normalize();
+                Vector3 dir = Camera.main != null ? Camera.main.transform.forward : player.transform.forward;
+                dir.y = 0;
+                dir.Normalize();
 
-                Vector3 movimento = direcao * velocidade;
+                Vector3 movement = dir * walkSpeed;
 
-                if (!controlador.isGrounded)
-                {
-                    movimento.y = -9.8f * 3f; 
-                }
+                if (!controller.isGrounded)
+                    movement.y = -9.8f * 3f;
 
-                controlador.Move(movimento * Time.deltaTime);
+                controller.Move(movement * Time.deltaTime);
             }
 
             Cursor.lockState = CursorLockMode.Locked;
@@ -154,15 +146,13 @@ public class SimpleWalkCutscene : MonoBehaviour
             yield return null;
         }
 
-        if (objetoARevelar != null)
-        {
-            objetoARevelar.SetActive(true);
-        }
+        if (objectToReveal != null)
+            objectToReveal.SetActive(true);
 
         if (fpMoveScript != null) fpMoveScript.enabled = true;
         if (tpMoveScript != null) tpMoveScript.enabled = true;
 
-        foreach (var script in outrosScriptsParaDesligar)
+        foreach (var script in otherScriptsToDisable)
         {
             if (script != null) script.enabled = true;
         }
@@ -170,7 +160,7 @@ public class SimpleWalkCutscene : MonoBehaviour
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
-        Collider meuCollider = GetComponent<Collider>();
-        if (meuCollider != null) meuCollider.enabled = false;
+        Collider col = GetComponent<Collider>();
+        if (col != null) col.enabled = false;
     }
 }

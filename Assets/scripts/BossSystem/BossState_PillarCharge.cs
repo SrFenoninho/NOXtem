@@ -11,7 +11,7 @@ public class BossState_PillarCharge : IBossState
     //  PRIVATE STATE
     // ---------------------------------------------
     private Coroutine routine;
-    private bool bateuNumPilar = false;
+    private bool hitPillar = false;
 
 
 
@@ -37,7 +37,7 @@ public class BossState_PillarCharge : IBossState
 
     public void OnPillarHit(BossController boss)
     {
-        bateuNumPilar = true;
+        hitPillar = true;
         boss.movement.StopMovement();
         if (boss.currentPhase == BossController.BossPhase.PillarEvent1) boss.TriggerPhase(BossController.BossPhase.Phase2);
         else if (boss.currentPhase == BossController.BossPhase.PillarEvent2) boss.TriggerPhase(BossController.BossPhase.Phase3);
@@ -52,28 +52,28 @@ public class BossState_PillarCharge : IBossState
     // ---------------------------------------------
     private IEnumerator ChargeRoutine(BossController boss)
     {
-        while (!bateuNumPilar)
+        while (!hitPillar)
         {
             boss.movement.SetRotationUpdate(true);
 
             if (Vector3.Distance(boss.transform.position, boss.playerTarget.position) < 12f)
             {
                 Vector3 targetPoint = boss.transform.position;
-                float maiorDist = 0f;
-                bool encontrouPonto = false;
+                float maxDist = 0f;
+                bool foundPoint = false;
 
-                foreach (Vector3 ponto in boss.movement.pontosTaticos)
+                foreach (Vector3 point in boss.movement.tacticalPoints)
                 {
-                    float d = Vector3.Distance(ponto, boss.playerTarget.position);
-                    if (d > maiorDist)
+                    float d = Vector3.Distance(point, boss.playerTarget.position);
+                    if (d > maxDist)
                     {
-                        maiorDist = d;
-                        targetPoint = ponto;
-                        encontrouPonto = true;
+                        maxDist = d;
+                        targetPoint = point;
+                        foundPoint = true;
                     }
                 }
 
-                if (!encontrouPonto)
+                if (!foundPoint)
                 {
                     Vector3 dirAway = (boss.transform.position - boss.playerTarget.position).normalized;
                     targetPoint = boss.transform.position + dirAway * 8f;
@@ -86,9 +86,9 @@ public class BossState_PillarCharge : IBossState
                 while (Vector3.Distance(boss.transform.position, boss.playerTarget.position) < 12f && safetyTimer < 2.5f)
                 {
                     safetyTimer += Time.deltaTime;
-                    bool chegou = agent != null && agent.enabled && agent.isOnNavMesh && 
+                    bool arrived = agent != null && agent.enabled && agent.isOnNavMesh &&
                                   !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.8f;
-                    if (chegou) break;
+                    if (arrived) break;
                     yield return null;
                 }
             }
@@ -107,7 +107,7 @@ public class BossState_PillarCharge : IBossState
 
             float elapsedCharge = 0f;
 
-            while (elapsedCharge < 5f && !bateuNumPilar)
+            while (elapsedCharge < 5f && !hitPillar)
             {
                 if (Vector3.Distance(boss.transform.position, boss.playerTarget.position) <= 2.2f)
                 {
@@ -117,7 +117,7 @@ public class BossState_PillarCharge : IBossState
                 yield return null;
             }
 
-            if (!bateuNumPilar)
+            if (!hitPillar)
             {
                 boss.movement.StopMovement();
                 yield return new WaitForSeconds(1.5f);

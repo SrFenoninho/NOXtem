@@ -35,28 +35,28 @@ public class Lighter : MonoBehaviour
     public AudioClip extinguishSound;
     private AudioSource audioSource;
 
-    [Header("Raio de Visibilidade")]
+    [Header("Visibility Radius")]
     public float radiusOff = 0.5f;
     public float radiusOn = 4f;
     public float softnessOff = 0.3f;
     public float softnessOn = 2.5f;
     public float lerpSpeed = 3f;
 
-    [Header("Vinheta UI")]
+    [Header("Vignette UI")]
     public Image vignetteImage;
     public float darkVignetteAlpha = 0.95f;
     public float litVignetteAlpha = 0.55f;
     public float poweredVignetteAlpha = 0f;
     public float vignetteSpeed = 3f;
 
-    [Header("Filtro Amarelado UI")]
+    [Header("Amber Tint UI")]
     public Image tintImage;
     public Color tintColor = new Color(1f, 0.8f, 0.3f, 0f);
     [Range(0f, 1f)]
     public float tintMaxAlpha = 0.12f;
     public float tintLerpSpeed = 4f;
 
-    [Header("Luz Unity Nativa & Efeito de Fogo Vivo")]
+    [Header("Native Light & Live Fire Effect")]
     public Light lighterLight;
     public float lightIntensityOn = 2.0f;
     public float lightRangeOn = 4.0f;
@@ -96,7 +96,6 @@ public class Lighter : MonoBehaviour
 
         if (lighterLight != null)
         {
-            // Forçar a luz do isqueiro a ser sempre Pixel Light (#1) no URP
             lighterLight.renderMode = LightRenderMode.ForcePixel;
             lighterLight.range = Mathf.Max(lighterLight.range, 20.0f);
         }

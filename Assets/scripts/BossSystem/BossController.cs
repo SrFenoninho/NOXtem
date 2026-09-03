@@ -16,11 +16,11 @@ public class BossController : MonoBehaviour
     // ---------------------------------------------
     public enum BossPhase { Phase1, PillarEvent1, Phase2, PillarEvent2, Phase3, ReadyToDie, Cutscene }
 
-    [Header("Estado Central")]
+    [Header("Current State")]
     public BossPhase currentPhase = BossPhase.Phase1;
     public IBossState currentState;
 
-    [Header("Referencias")]
+    [Header("References")]
     public Transform playerTarget;
     public PlayerHealth playerHealthRef;
     public Animator anim;
@@ -31,7 +31,9 @@ public class BossController : MonoBehaviour
     public BossVFX vfx { get; private set; }
 
     public string nextSceneName = "Scene_Epilogo";
-    [HideInInspector] public BossPillar ultimoPilarNoMapa;
+    [HideInInspector]
+    [UnityEngine.Serialization.FormerlySerializedAs("ultimoPilarNoMapa")]
+    public BossPillar lastPillarOnMap;
     [HideInInspector] public float fleeCooldownTimer = 0f;
 
 
@@ -88,7 +90,7 @@ public class BossController : MonoBehaviour
         {
             movement.UpdateAnimatorSpeed();
 
-            if (movement.VerificarSeEstaPreso())
+            if (movement.IsStuck())
             {
                 movement.StopMovement();
 
@@ -153,7 +155,7 @@ public class BossController : MonoBehaviour
                 ChangeState(new BossState_Phase3_Exhausted());
                 break;
             case BossPhase.ReadyToDie:
-                EncontrarUltimoPilar();
+                FindLastPillar();
                 ChangeState(new BossState_ReadyForCutscene());
                 break;
         }
@@ -181,25 +183,23 @@ public class BossController : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
-    private void EncontrarUltimoPilar()
+    private void FindLastPillar()
     {
-        BossPillar[] todosOsPilares = FindObjectsByType<BossPillar>(FindObjectsSortMode.None);
-        System.Collections.Generic.List<BossPillar> pilaresValidos = new System.Collections.Generic.List<BossPillar>();
+        BossPillar[] allPillars = FindObjectsByType<BossPillar>(FindObjectsSortMode.None);
+        var validPillars = new System.Collections.Generic.List<BossPillar>();
 
-        foreach(BossPillar p in todosOsPilares)
+        foreach (BossPillar p in allPillars)
         {
-            if(!p.jaDestruido)
-            {
-                pilaresValidos.Add(p);
-            }
+            if (!p.isDestroyed)
+                validPillars.Add(p);
         }
 
-        if (pilaresValidos.Count > 0)
+        if (validPillars.Count > 0)
         {
-            int randomIndex = Random.Range(0, pilaresValidos.Count);
-            ultimoPilarNoMapa = pilaresValidos[randomIndex];
-            ultimoPilarNoMapa.isLastPillar = true; 
-            ultimoPilarNoMapa.bossAssociado = GetComponent<FinalBossAI>();
+            int randomIndex = Random.Range(0, validPillars.Count);
+            lastPillarOnMap = validPillars[randomIndex];
+            lastPillarOnMap.isLastPillar = true;
+            lastPillarOnMap.bossAssociado = GetComponent<FinalBossAI>();
         }
     }
 
@@ -208,13 +208,11 @@ public class BossController : MonoBehaviour
         currentPhase = BossPhase.Cutscene;
         ChangeState(null);
 
-        if (anim != null) 
+        if (anim != null)
         {
-            int estadoID = Animator.StringToHash("FinalHit");
-            if (anim.HasState(0, estadoID))
-            {
+            int stateId = Animator.StringToHash("FinalHit");
+            if (anim.HasState(0, stateId))
                 anim.Play("FinalHit");
-            }
         }
 
         Invoke("LoadNextScene", 4f);

@@ -47,7 +47,7 @@ public class BossState_Phase3_Exhausted : IBossState
         {
             reevaluateTimer = 0f;
             Vector3 newTarget;
-            if (EncontrarPontoPatrulhaSeguro(boss, out newTarget))
+            if (FindSafePatrolPoint(boss, out newTarget))
             {
                 currentPatrolTarget = newTarget;
                 hasTarget = true;
@@ -65,37 +65,37 @@ public class BossState_Phase3_Exhausted : IBossState
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
-    private bool EncontrarPontoPatrulhaSeguro(BossController boss, out Vector3 target)
+    private bool FindSafePatrolPoint(BossController boss, out Vector3 target)
     {
         target = boss.transform.position;
-        Vector3 melhorPonto = boss.transform.position;
-        float maiorDistancia = 0f;
-        bool encontrouPontoValido = false;
+        Vector3 bestPoint = boss.transform.position;
+        float maxDist = 0f;
+        bool foundValid = false;
 
         for (int i = 0; i < 30; i++)
         {
-            if (boss.movement.pontosTaticos.Count == 0) break;
-            Vector3 pontoCandidato = boss.movement.pontosTaticos[Random.Range(0, boss.movement.pontosTaticos.Count)];
+            if (boss.movement.tacticalPoints.Count == 0) break;
+            Vector3 candidate = boss.movement.tacticalPoints[Random.Range(0, boss.movement.tacticalPoints.Count)];
 
-            float testDist = Vector3.Distance(pontoCandidato, boss.playerTarget.position);
+            float testDist = Vector3.Distance(candidate, boss.playerTarget.position);
 
             if (testDist >= 9f)
             {
-                target = pontoCandidato;
+                target = candidate;
                 return true;
             }
 
-            if (testDist > maiorDistancia)
+            if (testDist > maxDist)
             {
-                maiorDistancia = testDist;
-                melhorPonto = pontoCandidato;
-                encontrouPontoValido = true;
+                maxDist = testDist;
+                bestPoint = candidate;
+                foundValid = true;
             }
         }
 
-        if (encontrouPontoValido && maiorDistancia > 3.0f)
+        if (foundValid && maxDist > 3.0f)
         {
-            target = melhorPonto;
+            target = bestPoint;
             return true;
         }
         return false;

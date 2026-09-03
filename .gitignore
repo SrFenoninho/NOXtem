@@ -97,3 +97,8 @@ InitTestScene*.unity*
 
 # Auto-generated scenes by play mode tests
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+.plastic/plastic.wktree.bak
+.plastic/plastic.changes.bak
+.plastic/plastic.wktree
+.plastic/plastic.changes
+/.plastic

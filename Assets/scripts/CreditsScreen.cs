@@ -11,28 +11,32 @@ public class CreditsScreen : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Design (Opcional)")]
+    [Header("Design (Optional)")]
 
 
 
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
-    [Tooltip("Uma imagem para ficar de fundo (arrasta do projeto)")]
+    [Tooltip("Background image (drag from project)")]
+    [UnityEngine.Serialization.FormerlySerializedAs("imagemDeFundo")]
+    public Texture backgroundImage;
 
-    public Texture imagemDeFundo;
+    [Tooltip("Font for the title text")]
+    [UnityEngine.Serialization.FormerlySerializedAs("fonteTextoCima")]
+    public TMP_FontAsset topFont;
 
-    [Tooltip("A fonte para o título João Rodrigues")]
-    public TMP_FontAsset fonteTextoCima;
+    [Tooltip("Font for the attribution text")]
+    [UnityEngine.Serialization.FormerlySerializedAs("fonteTextoBaixo")]
+    public TMP_FontAsset bottomFont;
 
-    [Tooltip("A fonte para os agradecimentos das fontes")]
-    public TMP_FontAsset fonteTextoBaixo;
+    [Tooltip("Font for the back button")]
+    [UnityEngine.Serialization.FormerlySerializedAs("fonteBotao")]
+    public TMP_FontAsset buttonFont;
 
-    [Tooltip("A fonte para o botão do Menu")]
-    public TMP_FontAsset fonteBotao;
-
-    [Header("Caminho de Volta")]
-    public string cenaDeVolta = "MainMenu";
+    [Header("Return Scene")]
+    [UnityEngine.Serialization.FormerlySerializedAs("cenaDeVolta")]
+    public string returnScene = "MainMenu";
 
 
 
@@ -71,14 +75,14 @@ public class CreditsScreen : MonoBehaviour
         bg.rectTransform.anchorMax = Vector2.one;
         bg.rectTransform.offsetMin = Vector2.zero;
         bg.rectTransform.offsetMax = Vector2.zero;
-        if (imagemDeFundo != null) bg.texture = imagemDeFundo;
+        if (backgroundImage != null) bg.texture = backgroundImage;
         else bg.color = Color.black;
 
         GameObject t1Obj = new GameObject("Texto_Ideia");
         t1Obj.transform.SetParent(canvasObj.transform, false);
         TextMeshProUGUI t1 = t1Obj.AddComponent<TextMeshProUGUI>();
         t1.text = "Game designed by:\nSr. Fenoninho (A.K.A. João Rodrigues)";
-        if (fonteTextoCima != null) t1.font = fonteTextoCima;
+        if (topFont != null) t1.font = topFont;
         t1.alignment = TextAlignmentOptions.Center;
         t1.fontSize = 65;
         t1.color = Color.black;
@@ -91,7 +95,7 @@ public class CreditsScreen : MonoBehaviour
         t2Obj.transform.SetParent(canvasObj.transform, false);
         TextMeshProUGUI t2 = t2Obj.AddComponent<TextMeshProUGUI>();
         t2.text = "Fonts created by:\nMia's Scribblings: Amelia McVinnie\nBoiled Pasta: baltdev";
-        if (fonteTextoBaixo != null) t2.font = fonteTextoBaixo;
+        if (bottomFont != null) t2.font = bottomFont;
         t2.alignment = TextAlignmentOptions.Center;
         t2.fontSize = 50;
         t2.color = Color.black;
@@ -116,7 +120,7 @@ public class CreditsScreen : MonoBehaviour
         btnTextObj.transform.SetParent(btnObj.transform, false);
         TextMeshProUGUI btnText = btnTextObj.AddComponent<TextMeshProUGUI>();
         btnText.text = "MAIN MENU";
-        if (fonteBotao != null) btnText.font = fonteBotao;
+        if (buttonFont != null) btnText.font = buttonFont;
         btnText.alignment = TextAlignmentOptions.Center;
         btnText.fontSize = 35;
         btnText.color = Color.white;
@@ -125,7 +129,7 @@ public class CreditsScreen : MonoBehaviour
         btnText.rectTransform.offsetMin = Vector2.zero;
         btnText.rectTransform.offsetMax = Vector2.zero;
 
-        btn.onClick.AddListener(CliqueNoBotaoVoltar);
+        btn.onClick.AddListener(OnBackButtonClicked);
     }
 
 
@@ -135,8 +139,8 @@ public class CreditsScreen : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
-    private void CliqueNoBotaoVoltar()
+    private void OnBackButtonClicked()
     {
-        LoadingManager.Carregar(cenaDeVolta);
+        LoadingManager.Carregar(returnScene);
     }
 }

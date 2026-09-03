@@ -23,7 +23,7 @@ public class GlowEmitter : MonoBehaviour
     [Range(0.5f, 10f)] public float particleLifetime = 3f;
     public float particleRotationSpeed = 0.5f;
 
-    [Header("Dispersão")]
+    [Header("Dispersal")]
     [Range(0.05f, 1f)] public float dispersalSpeed = 1.0f;
 
 

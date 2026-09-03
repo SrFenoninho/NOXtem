@@ -31,19 +31,19 @@ public class MainMenu : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Personalização Visual (Opcional)")]
+    [Header("Visual Customisation (Optional)")]
     public Texture2D backgroundTexture;
     public TMP_FontAsset customFont;
 
-    private Color corFundo            = new Color(0.04f, 0.04f, 0.04f, 1f);
-    private Color corJanela           = new Color(0.08f, 0.08f, 0.08f, 0.95f);
-    private Color corBotaoNormal      = new Color(0.15f, 0.15f, 0.15f, 1f);
-    private Color corBotaoSair        = new Color(0.5f,  0.1f,  0.1f,  1f);
-    private Color corBotaoQualidade   = new Color(0.2f,  0.2f,  0.25f, 1f);
-    private Color corTextoNormal      = Color.white;
-    private Color corTextoDesativado  = new Color(0.4f, 0.4f, 0.4f, 1f);
-    private Color corSliderBg         = new Color(0.25f, 0.25f, 0.25f, 1f);
-    private Color corSliderFill       = new Color(0f,   0.5f,  1f,   1f);
+    private Color bgColour          = new Color(0.04f, 0.04f, 0.04f, 1f);
+    private Color windowColour      = new Color(0.08f, 0.08f, 0.08f, 0.95f);
+    private Color buttonNormal      = new Color(0.15f, 0.15f, 0.15f, 1f);
+    private Color buttonQuit        = new Color(0.5f,  0.1f,  0.1f,  1f);
+    private Color buttonQuality     = new Color(0.2f,  0.2f,  0.25f, 1f);
+    private Color textNormal        = Color.white;
+    private Color textDisabled      = new Color(0.4f, 0.4f, 0.4f, 1f);
+    private Color sliderBg          = new Color(0.25f, 0.25f, 0.25f, 1f);
+    private Color sliderFill        = new Color(0f,   0.5f,  1f,   1f);
 
     [Header("Tunnel Background")]
     public float tunnelRotateSpeed = 10f;
@@ -101,12 +101,12 @@ public class MainMenu : MonoBehaviour
 
         if (continueButton != null)
         {
-            bool temSave = PlayerPrefs.HasKey("SavedScene");
-            continueButton.interactable = temSave;
-            if (!temSave)
+            bool hasSave = PlayerPrefs.HasKey("SavedScene");
+            continueButton.interactable = hasSave;
+            if (!hasSave)
             {
                 TextMeshProUGUI textComp = continueButton.GetComponentInChildren<TextMeshProUGUI>();
-                if (textComp != null) textComp.color = corTextoDesativado;
+                if (textComp != null) textComp.color = textDisabled;
             }
         }
     }
@@ -141,7 +141,7 @@ public class MainMenu : MonoBehaviour
             Image img = tunnelImages[i];
             Color baseColor = (colorIndex == 0) ? tunnelColorA : tunnelColorB;
 
-            // Fade suave no ponto central do túnel para eliminar qualquer piscar ao nascer o anel
+            // Smooth fade at the tunnel's centre point to avoid any pop-in as rings are born.
             float alpha = Mathf.Clamp01((size - 10f) / 80f);
             baseColor.a = alpha;
 
@@ -180,7 +180,7 @@ public class MainMenu : MonoBehaviour
         }
         else
         {
-            bg = CreatePanel(canvasObj.transform, "Background", Vector2.zero, Vector2.one, corFundo);
+            bg = CreatePanel(canvasObj.transform, "Background", Vector2.zero, Vector2.one, bgColour);
         }
 
         BuildTunnel(bg.transform);
@@ -197,16 +197,16 @@ public class MainMenu : MonoBehaviour
             new Vector2(0.35f, 0.12f), new Vector2(0.65f, 0.65f), Color.clear);
 
         CreateButton(mainPanel.transform, "New Game",
-            new Vector2(0f, 0.76f), new Vector2(1f, 0.96f), corBotaoNormal, PlayGame);
+            new Vector2(0f, 0.76f), new Vector2(1f, 0.96f), buttonNormal, PlayGame);
         continueButton = CreateButton(mainPanel.transform, "Continue",
-            new Vector2(0f, 0.51f), new Vector2(1f, 0.71f), corBotaoNormal, ContinueGame);
+            new Vector2(0f, 0.51f), new Vector2(1f, 0.71f), buttonNormal, ContinueGame);
         CreateButton(mainPanel.transform, "Options",
-            new Vector2(0f, 0.26f), new Vector2(1f, 0.46f), corBotaoNormal, OpenOptions);
+            new Vector2(0f, 0.26f), new Vector2(1f, 0.46f), buttonNormal, OpenOptions);
         CreateButton(mainPanel.transform, "Quit",
-            new Vector2(0f, 0f),    new Vector2(1f, 0.2f),  corBotaoSair,   QuitGame);
+            new Vector2(0f, 0f),    new Vector2(1f, 0.2f),  buttonQuit,   QuitGame);
 
         optionsPanel = CreatePanel(bg.transform, "OptionsPanel",
-            new Vector2(0.25f, 0.08f), new Vector2(0.75f, 0.74f), corJanela);
+            new Vector2(0.25f, 0.08f), new Vector2(0.75f, 0.74f), windowColour);
 
         CreateLabel(optionsPanel.transform, "Options",
             new Vector2(0.1f, 0.86f), new Vector2(0.9f, 0.96f), 32, true);
@@ -232,7 +232,7 @@ public class MainMenu : MonoBehaviour
             float bx = 0.45f + i * 0.16f;
             CreateButton(optionsPanel.transform, qLabels[i],
                 new Vector2(bx, 0.25f), new Vector2(bx + 0.14f, 0.34f),
-                corBotaoQualidade, () =>
+                buttonQuality, () =>
                 {
                     QualitySettings.globalTextureMipmapLimit = q;
                     PlayerPrefs.SetInt("TextureQuality", q);
@@ -241,12 +241,12 @@ public class MainMenu : MonoBehaviour
         }
 
         CreateButton(optionsPanel.transform, "Controls",
-            new Vector2(0.1f, 0.05f), new Vector2(0.45f, 0.17f), corBotaoNormal, OpenControls);
+            new Vector2(0.1f, 0.05f), new Vector2(0.45f, 0.17f), buttonNormal, OpenControls);
         CreateButton(optionsPanel.transform, "Save and Back",
-            new Vector2(0.55f, 0.05f), new Vector2(0.9f, 0.17f), corBotaoNormal, CloseOptions);
+            new Vector2(0.55f, 0.05f), new Vector2(0.9f, 0.17f), buttonNormal, CloseOptions);
 
         controlsPanel = CreatePanel(bg.transform, "ControlsPanel",
-            new Vector2(0.15f, 0.08f), new Vector2(0.85f, 0.74f), corJanela);
+            new Vector2(0.15f, 0.08f), new Vector2(0.85f, 0.74f), windowColour);
         CreateLabel(controlsPanel.transform, "Controls Overview",
             new Vector2(0.1f, 0.88f), new Vector2(0.9f, 0.98f), 32, true);
 
@@ -267,7 +267,7 @@ public class MainMenu : MonoBehaviour
             new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.85f), 18, false);
 
         CreateButton(controlsPanel.transform, "Back to Options",
-            new Vector2(0.35f, 0.03f), new Vector2(0.65f, 0.15f), corBotaoNormal, CloseControls);
+            new Vector2(0.35f, 0.03f), new Vector2(0.65f, 0.15f), buttonNormal, CloseControls);
 
         optionsPanel.SetActive(false);
         controlsPanel.SetActive(false);
@@ -322,7 +322,7 @@ public class MainMenu : MonoBehaviour
     {
         if (PlayerPrefs.HasKey("SavedScene"))
         {
-            SaveSystem.carregarSaveAoIniciar = true;
+            SaveSystem.loadSaveOnStart = true;
             LoadingManager.Carregar(PlayerPrefs.GetString("SavedScene"));
         }
     }
@@ -385,7 +385,7 @@ public class MainMenu : MonoBehaviour
         t.alignment       = TextAlignmentOptions.Center;
         t.fontSize        = 32;
         t.enableAutoSizing = false;
-        t.color           = corTextoNormal;
+        t.color           = textNormal;
         if (customFont != null) t.font = customFont;
 
         var btn = go.GetComponent<Button>();
@@ -406,7 +406,7 @@ public class MainMenu : MonoBehaviour
         t.alignment       = centerAlign ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
         t.fontSize        = fontSize;
         t.enableAutoSizing = false;
-        t.color           = corTextoNormal;
+        t.color           = textNormal;
         if (customFont != null) t.font = customFont;
 
         return t;
@@ -425,7 +425,7 @@ public class MainMenu : MonoBehaviour
         var bgRT = bg.GetComponent<RectTransform>();
         bgRT.anchorMin = new Vector2(0f, 0.25f); bgRT.anchorMax = new Vector2(1f, 0.75f);
         bgRT.offsetMin = bgRT.offsetMax = Vector2.zero;
-        bg.GetComponent<Image>().color = corSliderBg;
+        bg.GetComponent<Image>().color = sliderBg;
 
         var fillArea = new GameObject("Fill Area", typeof(RectTransform));
         fillArea.transform.SetParent(go.transform, false);
@@ -438,7 +438,7 @@ public class MainMenu : MonoBehaviour
         var fillRT = fill.GetComponent<RectTransform>();
         fillRT.anchorMin = Vector2.zero; fillRT.anchorMax = new Vector2(0f, 1f);
         fillRT.offsetMin = fillRT.offsetMax = Vector2.zero;
-        fill.GetComponent<Image>().color = corSliderFill;
+        fill.GetComponent<Image>().color = sliderFill;
 
         var handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
         handleArea.transform.SetParent(go.transform, false);
@@ -450,7 +450,7 @@ public class MainMenu : MonoBehaviour
         handle.transform.SetParent(handleArea.transform, false);
         var handleRT = handle.GetComponent<RectTransform>();
         handleRT.sizeDelta = new Vector2(20f, 0f);
-        handle.GetComponent<Image>().color = corTextoNormal;
+        handle.GetComponent<Image>().color = textNormal;
 
         var slider = go.GetComponent<Slider>();
         slider.fillRect      = fillRT;

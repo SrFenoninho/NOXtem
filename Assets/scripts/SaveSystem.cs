@@ -9,7 +9,8 @@ public static class SaveSystem
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    public static bool carregarSaveAoIniciar = false;
+    [UnityEngine.Serialization.FormerlySerializedAs("carregarSaveAoIniciar")]
+    public static bool loadSaveOnStart = false;
 
 
 
@@ -18,17 +19,16 @@ public static class SaveSystem
     // ---------------------------------------------
     //  PUBLIC METHODS
     // ---------------------------------------------
-    public static void GuardarProgresso()
+    public static void SaveProgress()
     {
         string currentScene = SceneManager.GetActiveScene().name;
         PlayerPrefs.SetString("SavedScene", currentScene);
-
         PlayerPrefs.Save();
     }
 
-    public static void AplicarSaveAoPlayer(GameObject player)
+    public static void ApplySaveToPlayer(GameObject player)
     {
-        carregarSaveAoIniciar = false;
+        loadSaveOnStart = false;
     }
 
     public static void LimparSaveProgresso()

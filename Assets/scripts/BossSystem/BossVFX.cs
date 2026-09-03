@@ -9,7 +9,7 @@ public class BossVFX : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Particle System de Efeitos em Área")]
+    [Header("Area Effect Particle System")]
     public Color aoeParticleColor = Color.gray;
 
     public Texture aoeParticleTexture;

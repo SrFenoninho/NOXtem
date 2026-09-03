@@ -16,12 +16,11 @@ public class SceneTransitionTrigger : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
-    [Tooltip("Nome exato da Scene para onde queres ir (ex: Level2)")]
+    [Tooltip("Exact scene name (e.g. Level2)")]
+    public string sceneName;
 
-    public string sceneName; 
-
-    [Tooltip("Marca esta caixa se preferires usar o número (Build Index) em vez do nome")]
-    public bool useBuildIndex = false; 
+    [Tooltip("Tick this to use the Build Index instead of the scene name")]
+    public bool useBuildIndex = false;
     public int sceneBuildIndex;
 
 
@@ -38,8 +37,8 @@ public class SceneTransitionTrigger : MonoBehaviour
             PlayerKeys keys = other.GetComponent<PlayerKeys>();
             if (keys != null)
             {
-                string chavesJuntas = string.Join(",", keys.GetKeys());
-                PlayerPrefs.SetString("PlayerKeys", chavesJuntas);
+                string joinedKeys = string.Join(",", keys.GetKeys());
+                PlayerPrefs.SetString("PlayerKeys", joinedKeys);
                 PlayerPrefs.Save();
             }
 

@@ -13,13 +13,13 @@ public class GameMenuManager : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Referências")]
+    [Header("References")]
 
     public FPMove fPMove;
     public string mainMenuSceneName = "MainMenu";
 
-    [Header("Animação do Inventário")]
-    [Header("Player Frames - Por Nível de Vida")]
+    [Header("Inventory Animation")]
+    [Header("Player Frames — Per Health Level")]
     public Texture2D[] playerFrames_HP100;
     public Texture2D[] playerFrames_HP75;
     public Texture2D[] playerFrames_HP50;
@@ -31,66 +31,96 @@ public class GameMenuManager : MonoBehaviour
     public Texture2D[] williamFrames;
     public float williamFPS = 6f;
 
-    [Header("Ícones dos Itens")]
+    [Header("Item Icons")]
     public KeyIconEntry[] keyImages;
 
-    [Header("Áudio do Inventário")]
+    [Header("Inventory Audio")]
     public AudioClip inventoryMusic;
     public float inventoryMusicVolume = 0.5f;
 
-    [Header("Defaults das Definições")]
+    [Header("Settings Defaults")]
     [Range(10f, 300f)] public float defaultSensitivity = 100f;
     [Range(0f, 1f)] public float defaultVolume = 1f;
 
-    [Header("Cores - Fundo")]
+    [Header("Colours — Background")]
 
-    public Color corFundoEscuro = new Color(0f, 0f, 0f, 0.88f);
-    public Color corJanela = new Color(0.08f, 0.08f, 0.08f, 1f);
-    public Color corBarraTabs = new Color(0.05f, 0.05f, 0.05f, 1f);
-    public Color corTabAtiva = new Color(0.2f, 0.2f, 0.2f, 1f);
-    public Color corTabInativa = new Color(0.1f, 0.1f, 0.1f, 1f);
-    public Color corZonaGrelha = new Color(0.06f, 0.06f, 0.06f, 1f);
-    public Color corSlot = new Color(0.15f, 0.15f, 0.15f, 1f);
-    public Color corImagemVazia = new Color(0.12f, 0.12f, 0.12f, 1f);
+    [UnityEngine.Serialization.FormerlySerializedAs("darkBg")]
+    public Color darkBg = new Color(0f, 0f, 0f, 0.88f);
+    [UnityEngine.Serialization.FormerlySerializedAs("windowBg")]
+    public Color windowBg = new Color(0.08f, 0.08f, 0.08f, 1f);
+    [UnityEngine.Serialization.FormerlySerializedAs("tabBarBg")]
+    public Color tabBarBg = new Color(0.05f, 0.05f, 0.05f, 1f);
+    [UnityEngine.Serialization.FormerlySerializedAs("tabActive")]
+    public Color tabActive = new Color(0.2f, 0.2f, 0.2f, 1f);
+    [UnityEngine.Serialization.FormerlySerializedAs("tabInactive")]
+    public Color tabInactive = new Color(0.1f, 0.1f, 0.1f, 1f);
+    [UnityEngine.Serialization.FormerlySerializedAs("gridZoneBg")]
+    public Color gridZoneBg = new Color(0.06f, 0.06f, 0.06f, 1f);
+    [UnityEngine.Serialization.FormerlySerializedAs("slotBg")]
+    public Color slotBg = new Color(0.15f, 0.15f, 0.15f, 1f);
+    [UnityEngine.Serialization.FormerlySerializedAs("emptyImageBg")]
+    public Color emptyImageBg = new Color(0.12f, 0.12f, 0.12f, 1f);
 
-    [Header("Cores - Botões")]
-    public Color corBotaoSair = new Color(0.6f, 0.1f, 0.1f, 1f);
-    public Color corBotaoVoltar = new Color(0.15f, 0.15f, 0.15f, 1f);
-    public Color corBotaoQualidade = new Color(0.2f, 0.2f, 0.2f, 1f);
+    [Header("Colours — Buttons")]
+    [UnityEngine.Serialization.FormerlySerializedAs("quitButton")]
+    public Color quitButton = new Color(0.6f, 0.1f, 0.1f, 1f);
+    [UnityEngine.Serialization.FormerlySerializedAs("backButton")]
+    public Color backButton = new Color(0.15f, 0.15f, 0.15f, 1f);
+    [UnityEngine.Serialization.FormerlySerializedAs("qualityButton")]
+    public Color qualityButton = new Color(0.2f, 0.2f, 0.2f, 1f);
 
-    [Header("Cores - Slider")]
-    public Color corSliderBg = new Color(0.3f, 0.3f, 0.3f, 1f);
-    public Color corSliderFill = new Color(0.2f, 0.6f, 1f, 1f);
+    [Header("Colours — Slider")]
+    [UnityEngine.Serialization.FormerlySerializedAs("sliderBg")]
+    public Color sliderBg = new Color(0.3f, 0.3f, 0.3f, 1f);
+    [UnityEngine.Serialization.FormerlySerializedAs("sliderFill")]
+    public Color sliderFill = new Color(0.2f, 0.6f, 1f, 1f);
 
-    [Header("Cores - Texto")]
-    public Color corTextoNormal = Color.white;
-    public Color corTextoLabels = new Color(0.3f, 1f, 0.3f);
-    public Color corTextoVazio = new Color(0.5f, 0.5f, 0.5f);
+    [Header("Colours — Text")]
+    [UnityEngine.Serialization.FormerlySerializedAs("textNormal")]
+    public Color textNormal = Color.white;
+    [UnityEngine.Serialization.FormerlySerializedAs("textLabels")]
+    public Color textLabels = new Color(0.3f, 1f, 0.3f);
+    [UnityEngine.Serialization.FormerlySerializedAs("textEmpty")]
+    public Color textEmpty = new Color(0.5f, 0.5f, 0.5f);
 
-    [Header("Cores - Tipos de Item (Fallback)")]
-    public Color corItemChave = new Color(1f, 0.85f, 0.3f);
-    public Color corItemNota = new Color(0.9f, 0.9f, 0.9f);
-    public Color corItemFerramenta = new Color(0.5f, 0.8f, 1f);
-    public Color corItemDesconhecido = new Color(0.5f, 0.5f, 0.5f);
+    [Header("Colours — Item Type (Fallback)")]
+    [UnityEngine.Serialization.FormerlySerializedAs("itemKey")]
+    public Color itemKey = new Color(1f, 0.85f, 0.3f);
+    [UnityEngine.Serialization.FormerlySerializedAs("itemNote")]
+    public Color itemNote = new Color(0.9f, 0.9f, 0.9f);
+    [UnityEngine.Serialization.FormerlySerializedAs("itemTool")]
+    public Color itemTool = new Color(0.5f, 0.8f, 1f);
+    [UnityEngine.Serialization.FormerlySerializedAs("itemUnknown")]
+    public Color itemUnknown = new Color(0.5f, 0.5f, 0.5f);
 
-    [Header("Tamanhos - Janela (0 a 1)")]
-    public Vector2 janelaMargem = Vector2.zero;
+    [Header("Sizes — Window (0 to 1)")]
+    [UnityEngine.Serialization.FormerlySerializedAs("windowMargin")]
+    public Vector2 windowMargin = Vector2.zero;
 
-    [Header("Tamanhos - Slots de Inventário")]
-    public float slotTamanho = 90f;
-    public float slotEspaco = 8f;
+    [Header("Sizes — Inventory Slots")]
+    [UnityEngine.Serialization.FormerlySerializedAs("slotSize")]
+    public float slotSize = 90f;
+    [UnityEngine.Serialization.FormerlySerializedAs("slotSpacing")]
+    public float slotSpacing = 8f;
     public int slotsPorLinha = 5;
 
-    [Header("Tamanhos - Texto")]
-    public int fonteTabs = 14;
-    public int fonteLabels = 14;
-    public int fonteDef = 16;
-    public int fonteBotoes = 14;
-    public int fonteSlotsNome = 10;
-    public int fonteVazio = 18;
-    public int fonteSairTitulo = 20;
+    [Header("Sizes — Text")]
+    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeTabs")]
+    public int fontSizeTabs = 14;
+    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeLabels")]
+    public int fontSizeLabels = 14;
+    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeDefault")]
+    public int fontSizeDefault = 16;
+    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeButtons")]
+    public int fontSizeButtons = 14;
+    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeSlotName")]
+    public int fontSizeSlotName = 10;
+    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeEmpty")]
+    public int fontSizeEmpty = 18;
+    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeQuitTitle")]
+    public int fontSizeQuitTitle = 20;
 
-    [Header("Personalização Visual")]
+    [Header("Visual Customisation")]
     public TMP_FontAsset customFont;
 
 
@@ -344,12 +374,12 @@ public class GameMenuManager : MonoBehaviour
         }
 
         menuRoot = CreatePanel(menuParent, "MenuRoot",
-            Vector2.zero, Vector2.one, corFundoEscuro);
+            Vector2.zero, Vector2.one, darkBg);
 
-        Vector2 minJ = janelaMargem;
-        Vector2 maxJ = Vector2.one - janelaMargem;
+        Vector2 minJ = windowMargin;
+        Vector2 maxJ = Vector2.one - windowMargin;
         GameObject window = CreatePanel(menuRoot.transform, "Window",
-            minJ, maxJ, corJanela);
+            minJ, maxJ, windowBg);
 
         BuildTopBar(window.transform);
         BuildTabInventario(window.transform);
@@ -361,7 +391,7 @@ public class GameMenuManager : MonoBehaviour
     void BuildTopBar(Transform parent)
     {
         GameObject bar = CreatePanel(parent, "TopBar",
-            new Vector2(0f, 0.9f), Vector2.one, corBarraTabs);
+            new Vector2(0f, 0.9f), Vector2.one, tabBarBg);
 
         btnInventario = CreateTabButton(bar.transform, "Inventory",
             new Vector2(0f, 0f), new Vector2(0.25f, 1f),
@@ -386,7 +416,7 @@ public class GameMenuManager : MonoBehaviour
             Vector2.zero, new Vector2(1f, 0.9f), Color.clear);
 
         GameObject gridZone = CreatePanel(tabInventario.transform, "GridZone",
-            Vector2.zero, new Vector2(0.58f, 1f), corZonaGrelha);
+            Vector2.zero, new Vector2(0.58f, 1f), gridZoneBg);
 
         GameObject slotsRootObj = new GameObject("SlotsRoot", typeof(RectTransform));
         slotsRootObj.transform.SetParent(gridZone.transform, false);
@@ -401,7 +431,7 @@ public class GameMenuManager : MonoBehaviour
             new Vector2(0.6f, 0.5f), Vector2.one, Color.clear);
 
         CreateLabel(rightTop.transform, "",
-            new Vector2(0f, 0.88f), new Vector2(1f, 1f), fonteLabels, corTextoLabels);
+            new Vector2(0f, 0.88f), new Vector2(1f, 1f), fontSizeLabels, textLabels);
         playerRawImage = CreateRawImageBox(rightTop.transform,
             playerFrames_HP100 != null && playerFrames_HP100.Length > 0 ? playerFrames_HP100[0] : null,
             new Vector2(0.1f, 0.05f), new Vector2(0.9f, 0.85f));
@@ -410,7 +440,7 @@ public class GameMenuManager : MonoBehaviour
             new Vector2(0.6f, 0f), new Vector2(1f, 0.5f), Color.clear);
 
         CreateLabel(rightBot.transform, "",
-            new Vector2(0f, 0.88f), new Vector2(1f, 1f), fonteLabels, corTextoLabels);
+            new Vector2(0f, 0.88f), new Vector2(1f, 1f), fontSizeLabels, textLabels);
         williamRawImage = CreateRawImageBox(rightBot.transform,
             williamFrames != null && williamFrames.Length > 0 ? williamFrames[0] : null,
             new Vector2(0.1f, 0.05f), new Vector2(0.9f, 0.85f));
@@ -426,7 +456,7 @@ public class GameMenuManager : MonoBehaviour
         float rowH = 0.1f;
 
         TextMeshProUGUI sensLabel = CreateLabel(tabDefinicoes.transform, $"Mouse Sensitivity: {Mathf.RoundToInt(currentSensitivity)}%",
-            new Vector2(0.05f, 0.75f), new Vector2(0.45f, 0.75f + rowH), fonteDef);
+            new Vector2(0.05f, 0.75f), new Vector2(0.45f, 0.75f + rowH), fontSizeDefault);
         Slider sliderSens = CreateSlider(tabDefinicoes.transform,
             new Vector2(0.45f, 0.75f), new Vector2(0.9f, 0.75f + rowH),
             10f, 500f, currentSensitivity);
@@ -440,7 +470,7 @@ public class GameMenuManager : MonoBehaviour
         });
 
         TextMeshProUGUI volLabel = CreateLabel(tabDefinicoes.transform, $"Volume: {Mathf.RoundToInt(currentVolume * 100f)}%",
-            new Vector2(0.05f, 0.6f), new Vector2(0.45f, 0.6f + rowH), fonteDef);
+            new Vector2(0.05f, 0.6f), new Vector2(0.45f, 0.6f + rowH), fontSizeDefault);
         Slider sliderVol = CreateSlider(tabDefinicoes.transform,
             new Vector2(0.45f, 0.6f), new Vector2(0.9f, 0.6f + rowH),
             0f, 1f, currentVolume);
@@ -454,7 +484,7 @@ public class GameMenuManager : MonoBehaviour
         });
 
         CreateLabel(tabDefinicoes.transform, "Texture Quality",
-            new Vector2(0.05f, 0.45f), new Vector2(0.45f, 0.45f + rowH), fonteDef);
+            new Vector2(0.05f, 0.45f), new Vector2(0.45f, 0.45f + rowH), fontSizeDefault);
         string[] qLabels = { "High", "Medium", "Low" };
         int[] qLevels = { 0, 2, 4 };
         for (int i = 0; i < 3; i++)
@@ -463,7 +493,7 @@ public class GameMenuManager : MonoBehaviour
             float bx = 0.45f + i * 0.15f;
             Button btn = CreateButton(tabDefinicoes.transform, qLabels[i],
                 new Vector2(bx, 0.46f), new Vector2(bx + 0.13f, 0.54f),
-                corBotaoQualidade);
+                qualityButton);
             btn.onClick.AddListener(() =>
             {
                 currentTextureQuality = q;
@@ -480,7 +510,7 @@ public class GameMenuManager : MonoBehaviour
             Vector2.zero, new Vector2(1f, 0.9f), Color.clear);
 
         GameObject col1 = CreatePanel(tabControlos.transform, "Col1", new Vector2(0.04f, 0.1f), new Vector2(0.48f, 0.9f), Color.clear);
-        CreateLabel(col1.transform, "1st Person (Exploration & Horror)", new Vector2(0f, 0.88f), new Vector2(1f, 0.98f), fonteLabels, corTextoLabels);
+        CreateLabel(col1.transform, "1st Person (Exploration & Horror)", new Vector2(0f, 0.88f), new Vector2(1f, 0.98f), fontSizeLabels, textLabels);
         string fpText = "W, A, S, D  -  Move\n" +
                         "Left Shift  -  Sprint\n" +
                         "Left Ctrl  -  Crouch\n" +
@@ -488,10 +518,10 @@ public class GameMenuManager : MonoBehaviour
                         "F  -  Lighter\n" +
                         "TAB  -  Inventory\n" +
                         "ESC  -  Pause Menu";
-        CreateLabel(col1.transform, fpText, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.85f), fonteDef, corTextoNormal);
+        CreateLabel(col1.transform, fpText, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.85f), fontSizeDefault, textNormal);
 
         GameObject col2 = CreatePanel(tabControlos.transform, "Col2", new Vector2(0.52f, 0.1f), new Vector2(0.96f, 0.9f), Color.clear);
-        CreateLabel(col2.transform, "3rd Person (Combat & Boss)", new Vector2(0f, 0.88f), new Vector2(1f, 0.98f), fonteLabels, corTextoLabels);
+        CreateLabel(col2.transform, "3rd Person (Combat & Boss)", new Vector2(0f, 0.88f), new Vector2(1f, 0.98f), fontSizeLabels, textLabels);
         string tpText = "W, A, S, D  -  Move\n" +
                         "Space  -  Jump\n" +
                         "Left Shift  -  Sprint\n" +
@@ -500,7 +530,7 @@ public class GameMenuManager : MonoBehaviour
                         "Q  -  Block / Defense\n" +
                         "TAB  -  Inventory\n" +
                         "ESC  -  Pause Menu";
-        CreateLabel(col2.transform, tpText, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.85f), fonteDef, corTextoNormal);
+        CreateLabel(col2.transform, tpText, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.85f), fontSizeDefault, textNormal);
     }
 
     void BuildTabSair(Transform parent)
@@ -509,13 +539,13 @@ public class GameMenuManager : MonoBehaviour
             Vector2.zero, new Vector2(1f, 0.9f), Color.clear);
 
         CreateLabel(tabSair.transform, "Are you sure you want to quit?",
-            new Vector2(0.2f, 0.55f), new Vector2(0.8f, 0.7f), fonteSairTitulo);
+            new Vector2(0.2f, 0.55f), new Vector2(0.8f, 0.7f), fontSizeQuitTitle);
 
         Button btnSairConfirm = CreateButton(tabSair.transform, "Save and Quit Game",
-            new Vector2(0.3f, 0.38f), new Vector2(0.7f, 0.52f), corBotaoSair);
+            new Vector2(0.3f, 0.38f), new Vector2(0.7f, 0.52f), quitButton);
         btnSairConfirm.onClick.AddListener(() =>
         {
-            SaveSystem.GuardarProgresso();
+            SaveSystem.SaveProgress();
 
             PlayerPrefs.SetFloat("Sensitivity", currentSensitivity);
             PlayerPrefs.SetFloat("Volume", currentVolume);
@@ -528,7 +558,7 @@ public class GameMenuManager : MonoBehaviour
         });
 
         Button btnVoltar = CreateButton(tabSair.transform, "Resume Game",
-            new Vector2(0.3f, 0.22f), new Vector2(0.7f, 0.36f), corBotaoVoltar);
+            new Vector2(0.3f, 0.22f), new Vector2(0.7f, 0.36f), backButton);
         btnVoltar.onClick.AddListener(CloseMenu);
     }
 
@@ -540,10 +570,10 @@ public class GameMenuManager : MonoBehaviour
         if (tabControlos != null) tabControlos.SetActive(tab == "controlos");
         tabSair.SetActive(tab == "sair");
 
-        btnInventario.GetComponent<Image>().color = tab == "inventario" ? corTabAtiva : corTabInativa;
-        btnDefinicoes.GetComponent<Image>().color = tab == "definicoes" ? corTabAtiva : corTabInativa;
-        if (btnControlosTab != null) btnControlosTab.GetComponent<Image>().color = tab == "controlos" ? corTabAtiva : corTabInativa;
-        btnSairTab.GetComponent<Image>().color = tab == "sair" ? corTabAtiva : corTabInativa;
+        btnInventario.GetComponent<Image>().color = tab == "inventario" ? tabActive : tabInactive;
+        btnDefinicoes.GetComponent<Image>().color = tab == "definicoes" ? tabActive : tabInactive;
+        if (btnControlosTab != null) btnControlosTab.GetComponent<Image>().color = tab == "controlos" ? tabActive : tabInactive;
+        btnSairTab.GetComponent<Image>().color = tab == "sair" ? tabActive : tabInactive;
     }
 
     void RefreshInventory()
@@ -563,7 +593,7 @@ public class GameMenuManager : MonoBehaviour
             rt.offsetMin = rt.offsetMax = Vector2.zero;
             TextMeshProUGUI t = msg.GetComponent<TextMeshProUGUI>();
             t.text = "Inventory empty"; t.alignment = TMPro.TextAlignmentOptions.Center;
-            t.fontSize = fonteVazio; t.enableAutoSizing = false;
+            t.fontSize = fontSizeEmpty; t.enableAutoSizing = false;
             if (customFont != null) t.font = customFont;
             slots.Add(msg);
             return;
@@ -580,11 +610,11 @@ public class GameMenuManager : MonoBehaviour
             RectTransform slotRT = slot.GetComponent<RectTransform>();
             slotRT.anchorMin = slotRT.anchorMax = new Vector2(0f, 1f);
             slotRT.pivot = new Vector2(0f, 1f);
-            slotRT.sizeDelta = new Vector2(slotTamanho, slotTamanho);
+            slotRT.sizeDelta = new Vector2(slotSize, slotSize);
             slotRT.anchoredPosition = new Vector2(
-                col * (slotTamanho + slotEspaco),
-               -row * (slotTamanho + slotEspaco));
-            slot.GetComponent<Image>().color = corSlot;
+                col * (slotSize + slotSpacing),
+               -row * (slotSize + slotSpacing));
+            slot.GetComponent<Image>().color = slotBg;
 
             GameObject iconObj = new GameObject("Icon", typeof(RectTransform), typeof(RawImage));
             iconObj.transform.SetParent(slot.transform, false);
@@ -613,7 +643,7 @@ public class GameMenuManager : MonoBehaviour
             nameRT.offsetMin = nameRT.offsetMax = Vector2.zero;
             TextMeshProUGUI nameText = nameObj.GetComponent<TextMeshProUGUI>();
             nameText.text = item.itemName; nameText.alignment = TMPro.TextAlignmentOptions.Center;
-            nameText.fontSize = fonteSlotsNome; nameText.enableAutoSizing = false;
+            nameText.fontSize = fontSizeSlotName; nameText.enableAutoSizing = false;
             if (customFont != null) nameText.font = customFont;
 
             slots.Add(slot);
@@ -641,7 +671,7 @@ public class GameMenuManager : MonoBehaviour
         RectTransform rt = go.GetComponent<RectTransform>();
         rt.anchorMin = anchorMin; rt.anchorMax = anchorMax;
         rt.offsetMin = rt.offsetMax = Vector2.zero;
-        go.GetComponent<Image>().color = corTabInativa;
+        go.GetComponent<Image>().color = tabInactive;
 
         GameObject textObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
         textObj.transform.SetParent(go.transform, false);
@@ -650,7 +680,7 @@ public class GameMenuManager : MonoBehaviour
         tRT.offsetMin = tRT.offsetMax = Vector2.zero;
         TextMeshProUGUI t = textObj.GetComponent<TextMeshProUGUI>();
         t.text = label; t.alignment = TMPro.TextAlignmentOptions.Center;
-        t.fontSize = fonteTabs; t.enableAutoSizing = false;
+        t.fontSize = fontSizeTabs; t.enableAutoSizing = false;
         if (customFont != null) t.font = customFont;
 
         Button btn = go.GetComponent<Button>();
@@ -675,7 +705,7 @@ public class GameMenuManager : MonoBehaviour
         tRT.offsetMin = tRT.offsetMax = Vector2.zero;
         TextMeshProUGUI t = textObj.GetComponent<TextMeshProUGUI>();
         t.text = label; t.alignment = TMPro.TextAlignmentOptions.Center;
-        t.fontSize = fonteBotoes; t.enableAutoSizing = false;
+        t.fontSize = fontSizeButtons; t.enableAutoSizing = false;
         if (customFont != null) t.font = customFont;
 
         return go.GetComponent<Button>();
@@ -712,7 +742,7 @@ public class GameMenuManager : MonoBehaviour
         RectTransform bgRT = bg.GetComponent<RectTransform>();
         bgRT.anchorMin = new Vector2(0f, 0.25f); bgRT.anchorMax = new Vector2(1f, 0.75f);
         bgRT.offsetMin = bgRT.offsetMax = Vector2.zero;
-        bg.GetComponent<Image>().color = corSliderBg;
+        bg.GetComponent<Image>().color = sliderBg;
 
         GameObject fillArea = new GameObject("Fill Area", typeof(RectTransform));
         fillArea.transform.SetParent(go.transform, false);
@@ -725,7 +755,7 @@ public class GameMenuManager : MonoBehaviour
         RectTransform fillRT = fill.GetComponent<RectTransform>();
         fillRT.anchorMin = Vector2.zero; fillRT.anchorMax = new Vector2(0f, 1f);
         fillRT.offsetMin = fillRT.offsetMax = Vector2.zero;
-        fill.GetComponent<Image>().color = corSliderFill;
+        fill.GetComponent<Image>().color = sliderFill;
 
         GameObject handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
         handleArea.transform.SetParent(go.transform, false);
@@ -737,7 +767,7 @@ public class GameMenuManager : MonoBehaviour
         handle.transform.SetParent(handleArea.transform, false);
         RectTransform handleRT = handle.GetComponent<RectTransform>();
         handleRT.sizeDelta = new Vector2(20f, 0f);
-        handle.GetComponent<Image>().color = corTextoNormal;
+        handle.GetComponent<Image>().color = textNormal;
 
         Slider slider = go.GetComponent<Slider>();
         slider.fillRect = fillRT; slider.handleRect = handleRT;
@@ -759,7 +789,7 @@ public class GameMenuManager : MonoBehaviour
         fitter.aspectMode = AspectRatioFitter.AspectMode.HeightControlsWidth;
         fitter.aspectRatio = 1f;
         RawImage img = go.GetComponent<RawImage>();
-        img.color = texture != null ? Color.white : corImagemVazia;
+        img.color = texture != null ? Color.white : emptyImageBg;
         if (texture != null) img.texture = texture;
         return img;
     }
@@ -777,10 +807,10 @@ public class GameMenuManager : MonoBehaviour
 
     Color GetTypeColor(string type) => type switch
     {
-        "key" => corItemChave,
-        "note" => corItemNota,
-        "tool" => corItemFerramenta,
-        _ => corItemDesconhecido
+        "key" => itemKey,
+        "note" => itemNote,
+        "tool" => itemTool,
+        _ => itemUnknown
     };
 }
 

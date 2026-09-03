@@ -71,9 +71,9 @@ public class PlayerHealth : MonoBehaviour
             }
         }
 
-        if (SaveSystem.carregarSaveAoIniciar)
+        if (SaveSystem.loadSaveOnStart)
         {
-            SaveSystem.AplicarSaveAoPlayer(gameObject);
+            SaveSystem.ApplySaveToPlayer(gameObject);
         }
     }
 

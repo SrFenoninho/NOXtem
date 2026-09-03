@@ -3,18 +3,18 @@ using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using System.Collections;
 
-public enum TipoTransicao
+public enum PanelTransition
 {
-    SemAnimacao,
-    FadeSuave,
-    EsquerdaParaDireita,
-    DireitaParaEsquerda,
-    CimaParaBaixo,
-    BaixoParaCima
+    None,
+    SmoothFade,
+    LeftToRight,
+    RightToLeft,
+    TopToBottom,
+    BottomToTop
 }
 
 [System.Serializable]
-public class PainelHQ
+public class HQPanel
 {
 
 
@@ -22,7 +22,7 @@ public class PainelHQ
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
-    [Tooltip("A imagem/desenho que queres mostrar")]
+    [Tooltip("Image/sprite to display")]
 
 
 
@@ -32,41 +32,41 @@ public class PainelHQ
     // ---------------------------------------------
     public Sprite sprite;
 
-    [Tooltip("Tempo (em segundos) que a imagem fica no ecrã antes de avançar sozinha (Mete 0 se quiseres que avance APENAS pelo clique)")]
-    public float tempoDeEspera = 3f;
+    [Tooltip("Time in seconds this image stays on screen before advancing automatically (set 0 for click-only)")]
+    public float displayTime = 3f;
 
-    [Tooltip("Qual é a animação para este desenho aparecer?")]
-    public TipoTransicao tipoAnimacao = TipoTransicao.EsquerdaParaDireita;
+    [Tooltip("Transition animation for this panel")]
+    public PanelTransition transition = PanelTransition.LeftToRight;
 
-    [Tooltip("Velocidade da transição (em segundos)")]
-    public float velocidadeAnimacao = 1f;
+    [Tooltip("Transition speed in seconds")]
+    public float transitionSpeed = 1f;
 }
 
 public class HQCutscene : MonoBehaviour
 {
-    [Header("Início Automático")]
-    [Tooltip("Se estiver ligado, a HQ começa imediatamente mal entras na cena!")]
-    public bool arrancaSozinhoAoIniciar = true;
+    [Header("Auto Start")]
+    [Tooltip("If enabled, the cutscene starts immediately when the scene loads")]
+    public bool startOnLoad = true;
 
-    [Header("Configurações Visuais")]
-    [Tooltip("O teu painel principal onde o desenho novo aparece (Image Type deve ser Filled)")]
-    public Image imagemDaHQ;
+    [Header("Visual Settings")]
+    [Tooltip("Main panel image where the new sprite appears (Image Type must be Filled)")]
+    public Image panelImage;
 
-    [Tooltip("NOVO: Cria uma SEGUNDA Image no Unity para ficar por trás da imagemDaHQ, e arrasta-a para aqui! Isto vai mostrar a foto antiga durante a transição.")]
-    public Image imagemFundo;
+    [Tooltip("A second Image placed behind panelImage to show the previous panel during transition")]
+    public Image backgroundImage;
 
-    [Tooltip("Cria aqui a lista de todas as tuas imagens")]
-    public PainelHQ[] paineisHQ;
+    [Tooltip("List of all panels")]
+    public HQPanel[] panels;
 
-    [Header("Carregar Próxima Cena")]
-    [Tooltip("Nome exato da cena (Ex: Floor1)")]
-    public string nomeDaProximaCena;
+    [Header("Next Scene")]
+    [Tooltip("Exact scene name (e.g. Floor1)")]
+    public string nextSceneName;
 
 
-    private int indiceAtual = 0;
-    private bool cutsceneAtiva = false;
-    private bool emAnimacao = false;
-    private float timerLeitura = 0f;
+    private int currentIndex = 0;
+    private bool cutsceneActive = false;
+    private bool inAnimation = false;
+    private float readTimer = 0f;
 
 
 
@@ -77,27 +77,25 @@ public class HQCutscene : MonoBehaviour
     // ---------------------------------------------
     void Start()
     {
-        if (imagemDaHQ != null) imagemDaHQ.type = Image.Type.Filled;
-        if (imagemFundo != null) imagemFundo.type = Image.Type.Simple;
+        if (panelImage != null) panelImage.type = Image.Type.Filled;
+        if (backgroundImage != null) backgroundImage.type = Image.Type.Simple;
 
-        if (arrancaSozinhoAoIniciar) IniciarHQ();
+        if (startOnLoad) StartCutscene();
     }
 
     void Update()
     {
-        if (!cutsceneAtiva || emAnimacao) return;
+        if (!cutsceneActive || inAnimation) return;
 
         if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))
         {
-            AvancarPainel();
+            AdvancePanel();
         }
-        else if (paineisHQ[indiceAtual].tempoDeEspera > 0)
+        else if (panels[currentIndex].displayTime > 0)
         {
-            timerLeitura += Time.deltaTime;
-            if (timerLeitura >= paineisHQ[indiceAtual].tempoDeEspera)
-            {
-                AvancarPainel();
-            }
+            readTimer += Time.deltaTime;
+            if (readTimer >= panels[currentIndex].displayTime)
+                AdvancePanel();
         }
     }
 
@@ -108,17 +106,17 @@ public class HQCutscene : MonoBehaviour
     // ---------------------------------------------
     //  PUBLIC METHODS
     // ---------------------------------------------
-    public void IniciarHQ()
+    public void StartCutscene()
     {
-        if (paineisHQ == null || paineisHQ.Length == 0) return;
+        if (panels == null || panels.Length == 0) return;
 
-        indiceAtual = 0;
-        imagemDaHQ.gameObject.SetActive(true);
-        if (imagemFundo != null) imagemFundo.gameObject.SetActive(true);
+        currentIndex = 0;
+        panelImage.gameObject.SetActive(true);
+        if (backgroundImage != null) backgroundImage.gameObject.SetActive(true);
 
-        cutsceneAtiva = true;
+        cutsceneActive = true;
 
-        StartCoroutine(AnimarPainel(paineisHQ[indiceAtual]));
+        StartCoroutine(AnimatePanel(panels[currentIndex]));
     }
 
 
@@ -127,112 +125,100 @@ public class HQCutscene : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
-    void AvancarPainel()
+    void AdvancePanel()
     {
-        indiceAtual++;
-        timerLeitura = 0f;
+        currentIndex++;
+        readTimer = 0f;
 
-        if (indiceAtual < paineisHQ.Length)
-        {
-            StartCoroutine(AnimarPainel(paineisHQ[indiceAtual]));
-        }
+        if (currentIndex < panels.Length)
+            StartCoroutine(AnimatePanel(panels[currentIndex]));
         else
-        {
-            FinalizarHQ();
-        }
+            FinishCutscene();
     }
 
-    IEnumerator AnimarPainel(PainelHQ painelAtual)
+    IEnumerator AnimatePanel(HQPanel panel)
     {
-        emAnimacao = true;
+        inAnimation = true;
 
-        if (imagemFundo != null)
+        if (backgroundImage != null)
         {
-            if (indiceAtual == 0) 
-                imagemFundo.sprite = null; 
-            else 
-                imagemFundo.sprite = paineisHQ[indiceAtual - 1].sprite;
-
-            imagemFundo.color = new Color(1f, 1f, 1f, 1f); 
+            backgroundImage.sprite = (currentIndex == 0) ? null : panels[currentIndex - 1].sprite;
+            backgroundImage.color = new Color(1f, 1f, 1f, 1f);
         }
 
-        imagemDaHQ.sprite = painelAtual.sprite;
-        imagemDaHQ.color = new Color(1f, 1f, 1f, 1f);
+        panelImage.sprite = panel.sprite;
+        panelImage.color = new Color(1f, 1f, 1f, 1f);
 
-        ConfigurarDirecaoImage(painelAtual.tipoAnimacao);
+        ConfigureImageDirection(panel.transition);
 
-        if (painelAtual.tipoAnimacao == TipoTransicao.SemAnimacao || painelAtual.velocidadeAnimacao <= 0)
+        if (panel.transition == PanelTransition.None || panel.transitionSpeed <= 0)
         {
-            imagemDaHQ.fillAmount = 1f;
+            panelImage.fillAmount = 1f;
         }
-        else if (painelAtual.tipoAnimacao == TipoTransicao.FadeSuave)
+        else if (panel.transition == PanelTransition.SmoothFade)
         {
-            imagemDaHQ.fillAmount = 1f;
+            panelImage.fillAmount = 1f;
 
-            float progresso = 0f;
-            while (progresso < 1f)
+            float t = 0f;
+            while (t < 1f)
             {
-                progresso += Time.deltaTime / painelAtual.velocidadeAnimacao;
-                imagemDaHQ.color = new Color(1f, 1f, 1f, Mathf.Clamp01(progresso));
+                t += Time.deltaTime / panel.transitionSpeed;
+                panelImage.color = new Color(1f, 1f, 1f, Mathf.Clamp01(t));
                 yield return null;
             }
         }
         else
         {
-            float progresso = 0f;
-            while (progresso < 1f)
+            float t = 0f;
+            while (t < 1f)
             {
-                progresso += Time.deltaTime / painelAtual.velocidadeAnimacao;
-                imagemDaHQ.fillAmount = Mathf.Clamp01(progresso);
+                t += Time.deltaTime / panel.transitionSpeed;
+                panelImage.fillAmount = Mathf.Clamp01(t);
                 yield return null;
             }
         }
 
-        imagemDaHQ.color = new Color(1f, 1f, 1f, 1f);
-        imagemDaHQ.fillAmount = 1f;
-        emAnimacao = false;
+        panelImage.color = new Color(1f, 1f, 1f, 1f);
+        panelImage.fillAmount = 1f;
+        inAnimation = false;
     }
 
-    void ConfigurarDirecaoImage(TipoTransicao direcao)
+    void ConfigureImageDirection(PanelTransition dir)
     {
-        switch (direcao)
+        switch (dir)
         {
-            case TipoTransicao.EsquerdaParaDireita:
-                imagemDaHQ.fillMethod = Image.FillMethod.Horizontal;
-                imagemDaHQ.fillOrigin = (int)Image.OriginHorizontal.Left;
+            case PanelTransition.LeftToRight:
+                panelImage.fillMethod = Image.FillMethod.Horizontal;
+                panelImage.fillOrigin = (int)Image.OriginHorizontal.Left;
                 break;
-            case TipoTransicao.DireitaParaEsquerda:
-                imagemDaHQ.fillMethod = Image.FillMethod.Horizontal;
-                imagemDaHQ.fillOrigin = (int)Image.OriginHorizontal.Right;
+            case PanelTransition.RightToLeft:
+                panelImage.fillMethod = Image.FillMethod.Horizontal;
+                panelImage.fillOrigin = (int)Image.OriginHorizontal.Right;
                 break;
-            case TipoTransicao.CimaParaBaixo:
-                imagemDaHQ.fillMethod = Image.FillMethod.Vertical;
-                imagemDaHQ.fillOrigin = (int)Image.OriginVertical.Top;
+            case PanelTransition.TopToBottom:
+                panelImage.fillMethod = Image.FillMethod.Vertical;
+                panelImage.fillOrigin = (int)Image.OriginVertical.Top;
                 break;
-            case TipoTransicao.BaixoParaCima:
-                imagemDaHQ.fillMethod = Image.FillMethod.Vertical;
-                imagemDaHQ.fillOrigin = (int)Image.OriginVertical.Bottom;
+            case PanelTransition.BottomToTop:
+                panelImage.fillMethod = Image.FillMethod.Vertical;
+                panelImage.fillOrigin = (int)Image.OriginVertical.Bottom;
                 break;
         }
 
-        if (direcao != TipoTransicao.SemAnimacao && direcao != TipoTransicao.FadeSuave)
-        {
-            imagemDaHQ.fillAmount = 0f;
-        }
+        if (dir != PanelTransition.None && dir != PanelTransition.SmoothFade)
+            panelImage.fillAmount = 0f;
     }
 
-    void FinalizarHQ()
+    void FinishCutscene()
     {
-        cutsceneAtiva = false;
+        cutsceneActive = false;
 
-        if (!string.IsNullOrEmpty(nomeDaProximaCena))
-        {
-            LoadingManager.Carregar(nomeDaProximaCena);
-        }
+        if (!string.IsNullOrEmpty(nextSceneName))
+            LoadingManager.Carregar(nextSceneName);
         else
         {
-            imagemDaHQ.gameObject.SetActive(false);
-            if (imagemFundo != null) imagemFundo.gameObject.SetActive(false);
+            panelImage.gameObject.SetActive(false);
+            if (backgroundImage != null) backgroundImage.gameObject.SetActive(false);
         }
     }
 }

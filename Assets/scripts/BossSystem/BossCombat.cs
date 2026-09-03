@@ -8,7 +8,7 @@ public class BossCombat : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Ataque Melee")]
+    [Header("Melee Attack")]
     public float attackRange = 2.5f;
     public float attackDamage = 15f;
     public float attackCooldown = 2.5f;
@@ -16,7 +16,7 @@ public class BossCombat : MonoBehaviour
     public float attackRecoveryTime = 0.6f;
     [HideInInspector] public float nextAttackTime = 0f;
 
-    [Header("Ataque Salto Parabólico")]
+    [Header("Parabolic Jump Attack")]
     public float jumpAttackRadius = 6f;
     public float jumpAttackDamage = 30f;
     public float jumpAttackCooldown = 6f;

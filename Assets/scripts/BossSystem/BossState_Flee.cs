@@ -26,26 +26,24 @@ public class BossState_Flee : IBossState
         boss.health.isInvulnerable = false;
         boss.fleeCooldownTimer = 4.0f;
 
-        Vector3 melhorPonto = boss.transform.position;
-        float maiorDistancia = 0f;
-        bool encontrouPonto = false;
+        Vector3 bestPoint = boss.transform.position;
+        float maxDistance = 0f;
+        bool foundPoint = false;
 
-        foreach (Vector3 ponto in boss.movement.pontosTaticos)
+        foreach (Vector3 point in boss.movement.tacticalPoints)
         {
-            float distPlayerToPonto = Vector3.Distance(ponto, boss.playerTarget.position);
+            float distFromPlayer = Vector3.Distance(point, boss.playerTarget.position);
 
-            if (distPlayerToPonto > maiorDistancia)
+            if (distFromPlayer > maxDistance)
             {
-                maiorDistancia = distPlayerToPonto;
-                melhorPonto = ponto;
-                encontrouPonto = true;
+                maxDistance = distFromPlayer;
+                bestPoint = point;
+                foundPoint = true;
             }
         }
 
-        if (encontrouPonto)
-        {
-            targetFleePoint = melhorPonto;
-        }
+        if (foundPoint)
+            targetFleePoint = bestPoint;
         else
         {
             Vector3 dirAway = (boss.transform.position - boss.playerTarget.position).normalized;
@@ -65,10 +63,10 @@ public class BossState_Flee : IBossState
         timer += Time.deltaTime;
 
         UnityEngine.AI.NavMeshAgent agent = boss.movement.agent;
-        bool chegouAoDestino = agent != null && agent.enabled && agent.isOnNavMesh && 
+        bool arrivedAtDestination = agent != null && agent.enabled && agent.isOnNavMesh &&
                                !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.8f;
 
-        if (chegouAoDestino || timer >= fleeTimeout)
+        if (arrivedAtDestination || timer >= fleeTimeout)
         {
             boss.TriggerPhase(boss.currentPhase);
         }

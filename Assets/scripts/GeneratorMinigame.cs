@@ -11,43 +11,46 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("UI do Minijogo")]
+    [Header("Minigame UI")]
 
     public GameObject minigameUI;
-    public Image radialImage; 
+    public Image radialImage;
 
 
 
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
-    [Tooltip("Arrasta o crosshair para aqui para o esconder no minijogo!")]
-    public RawImage crosshairUI; 
+    [Tooltip("Drag the crosshair here to hide it during the minigame")]
+    public RawImage crosshairUI;
 
-    [Header("Mecânica")]
-    public int puxoesNecessarios = 3;
-    public float velocidadeInicial = 0.5f;
-    public float winZonaInicio = 0.8f;
-    public float winZonaFim = 0.95f;
+    [Header("Mechanics")]
+    [UnityEngine.Serialization.FormerlySerializedAs("puxoesNecessarios")]
+    public int pullsRequired = 3;
+    [UnityEngine.Serialization.FormerlySerializedAs("velocidadeInicial")]
+    public float initialSpeed = 0.5f;
+    public float winZoneStart = 0.8f;
+    public float winZoneEnd = 0.95f;
 
-    [Header("Resultado (Portão)")]
-    public Transform portaoParaSubir;
-    public float alturaSubida = 4f; 
-    public float tempoDeSubida = 4f;
+    [Header("Result (Gate)")]
+    [UnityEngine.Serialization.FormerlySerializedAs("portaoParaSubir")]
+    public Transform gateToRaise;
+    public float raiseHeight = 4f;
+    public float raiseTime = 4f;
 
-    [Header("Áudio")]
+    [Header("Audio")]
     public AudioSource audioSource;
-    public AudioClip somPuxarAcerto;
-    public AudioClip somPuxarErro;
-    public AudioClip somMotorLigado;
+    public AudioClip pullSuccessSound;
+    public AudioClip pullFailSound;
+    public AudioClip engineOnSound;
 
 
-    private bool aJogar = false;
-    private bool jaResolvido = false;
-    private float progressoRoda = 0f;
-    private int puxoesDados = 0;
-    private float velocidadeAtual;
-    private float direcaoRoda = 1f; 
+    private bool isPlaying = false;
+    private bool isSolved = false;
+    private float wheelProgress = 0f;
+    private int pullsDone = 0;
+    private float currentSpeed;
+    private float wheelDirection = 1f;
 
 
 
@@ -73,54 +76,52 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
     // ---------------------------------------------
     public void Interact(GameObject interactor)
     {
-        if (jaResolvido || aJogar) return;
+        if (isSolved || isPlaying) return;
 
         GameStateManager.Instance?.PushState(GameState.Minigame);
         minigameUI.SetActive(true);
 
         if (crosshairUI != null)
-        {
             crosshairUI.enabled = false;
-        }
 
-        puxoesDados = 0;
-        progressoRoda = 0f;
-        direcaoRoda = 1f; 
-        velocidadeAtual = velocidadeInicial;
+        pullsDone = 0;
+        wheelProgress = 0f;
+        wheelDirection = 1f;
+        currentSpeed = initialSpeed;
         radialImage.fillAmount = 0f;
 
         Time.timeScale = 0f;
-        aJogar = true;
+        isPlaying = true;
     }
 
-    public string GetInteractMessage() => jaResolvido ? "Generator On" : "Start Generator";
+    public string GetInteractMessage() => isSolved ? "Generator On" : "Start Generator";
 
 
     private void Update()
     {
-        if (!aJogar) return;
+        if (!isPlaying) return;
 
-        progressoRoda += Time.unscaledDeltaTime * velocidadeAtual * direcaoRoda;
+        wheelProgress += Time.unscaledDeltaTime * currentSpeed * wheelDirection;
 
-        if (progressoRoda >= 1.0f)
+        if (wheelProgress >= 1.0f)
         {
-            progressoRoda = 1.0f;
-            direcaoRoda = -1f; 
+            wheelProgress = 1.0f;
+            wheelDirection = -1f;
         }
-        else if (progressoRoda <= 0f)
+        else if (wheelProgress <= 0f)
         {
-            progressoRoda = 0f;
-            direcaoRoda = 1f; 
+            wheelProgress = 0f;
+            wheelDirection = 1f;
         }
 
-        radialImage.fillAmount = progressoRoda;
+        radialImage.fillAmount = wheelProgress;
 
         if (Input.GetMouseButtonDown(0))
         {
-            if (progressoRoda >= winZonaInicio && progressoRoda <= winZonaFim)
-                RegistrarAcerto();
+            if (wheelProgress >= winZoneStart && wheelProgress <= winZoneEnd)
+                RegisterSuccess();
             else
-                RegistrarErro(); 
+                RegisterFail();
         }
     }
 
@@ -130,64 +131,62 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
-    private void RegistrarAcerto()
+    private void RegisterSuccess()
     {
-        puxoesDados++;
-        progressoRoda = 0f; 
-        direcaoRoda = 1f; 
-        velocidadeAtual += 0.2f; 
+        pullsDone++;
+        wheelProgress = 0f;
+        wheelDirection = 1f;
+        currentSpeed += 0.2f;
 
-        if (audioSource != null && somPuxarAcerto != null)
-            audioSource.PlayOneShot(somPuxarAcerto);
+        if (audioSource != null && pullSuccessSound != null)
+            audioSource.PlayOneShot(pullSuccessSound);
 
-        if (puxoesDados >= puxoesNecessarios)
-            GanharMinijogo();
+        if (pullsDone >= pullsRequired)
+            WinMinigame();
     }
 
-    private void RegistrarErro()
+    private void RegisterFail()
     {
-        progressoRoda = 0f; 
-        direcaoRoda = 1f; 
+        wheelProgress = 0f;
+        wheelDirection = 1f;
 
-        if (audioSource != null && somPuxarErro != null)
-            audioSource.PlayOneShot(somPuxarErro);
+        if (audioSource != null && pullFailSound != null)
+            audioSource.PlayOneShot(pullFailSound);
     }
 
-    private void GanharMinijogo()
+    private void WinMinigame()
     {
-        aJogar = false;
-        jaResolvido = true;
+        isPlaying = false;
+        isSolved = true;
 
         minigameUI.SetActive(false);
-        GameStateManager.Instance?.PopState(); 
+        GameStateManager.Instance?.PopState();
 
         if (crosshairUI != null)
-        {
             crosshairUI.enabled = true;
-        }
 
         Time.timeScale = 1f;
 
-        if (audioSource != null && somMotorLigado != null)
-            audioSource.PlayOneShot(somMotorLigado);
+        if (audioSource != null && engineOnSound != null)
+            audioSource.PlayOneShot(engineOnSound);
 
-        if (portaoParaSubir != null)
-            StartCoroutine(SubirPortaoRoutine());
+        if (gateToRaise != null)
+            StartCoroutine(RaiseGateRoutine());
     }
 
-    private IEnumerator SubirPortaoRoutine()
+    private IEnumerator RaiseGateRoutine()
     {
-        Vector3 startPos = portaoParaSubir.position;
-        Vector3 targetPos = startPos + new Vector3(0, alturaSubida, 0);
+        Vector3 startPos = gateToRaise.position;
+        Vector3 targetPos = startPos + new Vector3(0, raiseHeight, 0);
         float elapsed = 0f;
 
-        while (elapsed < tempoDeSubida)
+        while (elapsed < raiseTime)
         {
             elapsed += Time.deltaTime;
-            portaoParaSubir.position = Vector3.Lerp(startPos, targetPos, elapsed / tempoDeSubida);
+            gateToRaise.position = Vector3.Lerp(startPos, targetPos, elapsed / raiseTime);
             yield return null;
         }
 
-        portaoParaSubir.position = targetPos;
+        gateToRaise.position = targetPos;
     }
 }

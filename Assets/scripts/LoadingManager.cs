@@ -13,29 +13,34 @@ public class LoadingManager : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    public static LoadingManager Instancia;
+    [UnityEngine.Serialization.FormerlySerializedAs("Instancia")]
+    public static LoadingManager Instance;
 
-    [Header("Estilo do Ecrã (Personaliza Aqui)")]
+    [Header("Screen Style (Customise Here)")]
 
 
 
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
-    [Tooltip("A textura que vai ficar por trás do ecrã de loading (tal como no Main Menu)")]
-    public Texture texturaDoFundo;
+    [Tooltip("Background texture for the loading screen")]
+    [UnityEngine.Serialization.FormerlySerializedAs("texturaDoFundo")]
+    public Texture backgroundTexture;
 
-    [Tooltip("A fonte TextMeshPro que queres usar para as letras")]
-    public TMP_FontAsset fonteDoTexto;
+    [Tooltip("TextMeshPro font asset to use")]
+    [UnityEngine.Serialization.FormerlySerializedAs("fonteDoTexto")]
+    public TMP_FontAsset textFont;
 
-    [Tooltip("A cor da barra de progresso (a parte que vai enchendo)")]
-    public Color corDaBarra = Color.red;
+    [Tooltip("Colour of the progress bar fill")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corDaBarra")]
+    public Color barColour = Color.red;
 
-    [Tooltip("Cor do fundo da barra (a parte vazia)")]
-    public Color corFundoDaBarra = Color.black;
+    [Tooltip("Colour of the progress bar background")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corFundoDaBarra")]
+    public Color barBgColour = Color.black;
 
 
-    private bool estaACarregar = false;
+    private bool isLoading = false;
 
 
 
@@ -46,9 +51,9 @@ public class LoadingManager : MonoBehaviour
     // ---------------------------------------------
     void Awake()
     {
-        if (Instancia == null)
+        if (Instance == null)
         {
-            Instancia = this;
+            Instance = this;
             DontDestroyOnLoad(gameObject);
         }
         else
@@ -64,28 +69,28 @@ public class LoadingManager : MonoBehaviour
     // ---------------------------------------------
     //  PUBLIC METHODS
     // ---------------------------------------------
-    public static void Carregar(string nomeCena)
+    public static void Carregar(string sceneName)
     {
-        if (Instancia != null) Instancia.CarregarCena(nomeCena);
-        else SceneManager.LoadScene(nomeCena);
+        if (Instance != null) Instance.LoadScene(sceneName);
+        else SceneManager.LoadScene(sceneName);
     }
 
-    public static void Carregar(int indexCena)
+    public static void Carregar(int sceneIndex)
     {
-        if (Instancia != null) Instancia.CarregarCena(indexCena);
-        else SceneManager.LoadScene(indexCena);
+        if (Instance != null) Instance.LoadScene(sceneIndex);
+        else SceneManager.LoadScene(sceneIndex);
     }
 
-    public void CarregarCena(string nomeDaCena)
+    public void LoadScene(string sceneName)
     {
-        if (estaACarregar) return; 
-        StartCoroutine(RotinaDeLoading(nomeDaCena, -1));
+        if (isLoading) return;
+        StartCoroutine(LoadingRoutine(sceneName, -1));
     }
 
-    public void CarregarCena(int indexDaCena)
+    public void LoadScene(int sceneIndex)
     {
-        if (estaACarregar) return; 
-        StartCoroutine(RotinaDeLoading(null, indexDaCena));
+        if (isLoading) return;
+        StartCoroutine(LoadingRoutine(null, sceneIndex));
     }
 
 
@@ -95,16 +100,16 @@ public class LoadingManager : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
-    private IEnumerator RotinaDeLoading(string nomeDaCena, int indexDaCena)
+    private IEnumerator LoadingRoutine(string sceneName, int sceneIndex)
     {
-        estaACarregar = true;
+        isLoading = true;
 
         GameObject canvasObj = new GameObject("Canvas_De_Loading_Automatico");
-        DontDestroyOnLoad(canvasObj); 
+        DontDestroyOnLoad(canvasObj);
 
         Canvas canvas = canvasObj.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 999; 
+        canvas.sortingOrder = 999;
 
         CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -112,104 +117,97 @@ public class LoadingManager : MonoBehaviour
 
         canvasObj.AddComponent<GraphicRaycaster>();
 
-        GameObject fundoObj = new GameObject("Fundo");
-        fundoObj.transform.SetParent(canvasObj.transform, false);
-        RawImage imagemFundoUI = fundoObj.AddComponent<RawImage>();
-        imagemFundoUI.raycastTarget = true;
+        GameObject bgObj = new GameObject("Fundo");
+        bgObj.transform.SetParent(canvasObj.transform, false);
+        RawImage bgImage = bgObj.AddComponent<RawImage>();
+        bgImage.raycastTarget = true;
 
-        imagemFundoUI.rectTransform.anchorMin = Vector2.zero;
-        imagemFundoUI.rectTransform.anchorMax = Vector2.one;
-        imagemFundoUI.rectTransform.offsetMin = Vector2.zero;
-        imagemFundoUI.rectTransform.offsetMax = Vector2.zero;
+        bgImage.rectTransform.anchorMin = Vector2.zero;
+        bgImage.rectTransform.anchorMax = Vector2.one;
+        bgImage.rectTransform.offsetMin = Vector2.zero;
+        bgImage.rectTransform.offsetMax = Vector2.zero;
 
-        if (texturaDoFundo != null)
-            imagemFundoUI.texture = texturaDoFundo;
+        if (backgroundTexture != null)
+            bgImage.texture = backgroundTexture;
         else
-            imagemFundoUI.color = Color.black; 
+            bgImage.color = Color.black;
 
-        GameObject textoObj = new GameObject("TextoLoading");
-        textoObj.transform.SetParent(canvasObj.transform, false);
-        TextMeshProUGUI textoUI = textoObj.AddComponent<TextMeshProUGUI>();
-        textoUI.text = "LOADING...";
-        textoUI.alignment = TextAlignmentOptions.Center;
-        textoUI.fontSize = 70;
-        textoUI.color = Color.white;
-        if (fonteDoTexto != null) textoUI.font = fonteDoTexto;
+        GameObject textObj = new GameObject("TextoLoading");
+        textObj.transform.SetParent(canvasObj.transform, false);
+        TextMeshProUGUI textUI = textObj.AddComponent<TextMeshProUGUI>();
+        textUI.text = "LOADING...";
+        textUI.alignment = TextAlignmentOptions.Center;
+        textUI.fontSize = 70;
+        textUI.color = Color.white;
+        if (textFont != null) textUI.font = textFont;
 
-        textoUI.rectTransform.anchorMin = new Vector2(0.5f, 0f);
-        textoUI.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-        textoUI.rectTransform.anchoredPosition = new Vector2(0, 200); 
-        textoUI.rectTransform.sizeDelta = new Vector2(600, 100);
+        textUI.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+        textUI.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+        textUI.rectTransform.anchoredPosition = new Vector2(0, 200);
+        textUI.rectTransform.sizeDelta = new Vector2(600, 100);
 
-        GameObject fundoBarraObj = new GameObject("FundoDaBarra");
-        fundoBarraObj.transform.SetParent(canvasObj.transform, false);
-        Image fundoBarraUI = fundoBarraObj.AddComponent<Image>();
-        fundoBarraUI.color = corFundoDaBarra;
-        fundoBarraUI.rectTransform.anchorMin = new Vector2(0.5f, 0f);
-        fundoBarraUI.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-        fundoBarraUI.rectTransform.anchoredPosition = new Vector2(0, 100);
-        fundoBarraUI.rectTransform.sizeDelta = new Vector2(800, 30); 
+        GameObject barBgObj = new GameObject("FundoDaBarra");
+        barBgObj.transform.SetParent(canvasObj.transform, false);
+        Image barBgUI = barBgObj.AddComponent<Image>();
+        barBgUI.color = barBgColour;
+        barBgUI.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+        barBgUI.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+        barBgUI.rectTransform.anchoredPosition = new Vector2(0, 100);
+        barBgUI.rectTransform.sizeDelta = new Vector2(800, 30);
 
-        GameObject barraCheiaObj = new GameObject("BarraDeProgresso");
-        barraCheiaObj.transform.SetParent(fundoBarraObj.transform, false); 
-        Image barraProgressoUI = barraCheiaObj.AddComponent<Image>();
-        barraProgressoUI.color = corDaBarra;
+        GameObject barFillObj = new GameObject("BarraDeProgresso");
+        barFillObj.transform.SetParent(barBgObj.transform, false);
+        Image barFillUI = barFillObj.AddComponent<Image>();
+        barFillUI.color = barColour;
 
-        barraProgressoUI.type = Image.Type.Filled;
-        barraProgressoUI.fillMethod = Image.FillMethod.Horizontal;
-        barraProgressoUI.fillOrigin = (int)Image.OriginHorizontal.Left;
-        barraProgressoUI.fillAmount = 0f;
+        barFillUI.type = Image.Type.Filled;
+        barFillUI.fillMethod = Image.FillMethod.Horizontal;
+        barFillUI.fillOrigin = (int)Image.OriginHorizontal.Left;
+        barFillUI.fillAmount = 0f;
 
-        barraProgressoUI.rectTransform.anchorMin = Vector2.zero;
-        barraProgressoUI.rectTransform.anchorMax = Vector2.one;
-        barraProgressoUI.rectTransform.offsetMin = Vector2.zero;
-        barraProgressoUI.rectTransform.offsetMax = Vector2.zero;
+        barFillUI.rectTransform.anchorMin = Vector2.zero;
+        barFillUI.rectTransform.anchorMax = Vector2.one;
+        barFillUI.rectTransform.offsetMin = Vector2.zero;
+        barFillUI.rectTransform.offsetMax = Vector2.zero;
 
-        yield return null; 
+        yield return null;
 
-        AsyncOperation operacao = null;
+        AsyncOperation op = null;
 
         try
         {
-            if (!string.IsNullOrEmpty(nomeDaCena))
-            {
-                operacao = SceneManager.LoadSceneAsync(nomeDaCena);
-            }
-            else
-            {
-                operacao = SceneManager.LoadSceneAsync(indexDaCena);
-            }
+            op = !string.IsNullOrEmpty(sceneName)
+                ? SceneManager.LoadSceneAsync(sceneName)
+                : SceneManager.LoadSceneAsync(sceneIndex);
         }
         catch (System.Exception e)
         {
         }
 
-        if (operacao == null)
+        if (op == null)
         {
-            textoUI.text = "ERROR: SCENE NOT FOUND!";
-            textoUI.color = Color.red;
+            textUI.text = "ERROR: SCENE NOT FOUND!";
+            textUI.color = Color.red;
             yield return new WaitForSeconds(3f);
             Destroy(canvasObj);
-            estaACarregar = false;
+            isLoading = false;
             yield break;
         }
 
-        operacao.allowSceneActivation = false; 
+        op.allowSceneActivation = false;
 
-        while (!operacao.isDone)
+        while (!op.isDone)
         {
-            float progressoAtual = Mathf.Clamp01(operacao.progress / 0.9f);
-            barraProgressoUI.fillAmount = progressoAtual;
+            float progress = Mathf.Clamp01(op.progress / 0.9f);
+            barFillUI.fillAmount = progress;
 
-            if (operacao.progress >= 0.9f)
-            {
-                operacao.allowSceneActivation = true;
-            }
+            if (op.progress >= 0.9f)
+                op.allowSceneActivation = true;
 
             yield return null;
         }
 
         Destroy(canvasObj);
-        estaACarregar = false;
+        isLoading = false;
     }
 }

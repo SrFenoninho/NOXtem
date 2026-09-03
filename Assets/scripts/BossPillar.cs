@@ -8,15 +8,18 @@ public class BossPillar : MonoBehaviour, IInteractable
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Modelos")]
+    [Header("Models")]
 
-    public GameObject pilarIntacto;
-    public GameObject pilarDestruido;
+    public GameObject pillarIntact;
+    [UnityEngine.Serialization.FormerlySerializedAs("pilarDestruido")]
+    public GameObject pillarDestroyed;
 
     [HideInInspector] public bool isLastPillar = false;
     [HideInInspector] public FinalBossAI bossAssociado;
     [HideInInspector] public BossController novoBossAssociado;
-    [HideInInspector] public bool jaDestruido = false; 
+    [HideInInspector]
+    [UnityEngine.Serialization.FormerlySerializedAs("jaDestruido")]
+    public bool isDestroyed = false;
 
 
 
@@ -27,8 +30,8 @@ public class BossPillar : MonoBehaviour, IInteractable
     // ---------------------------------------------
     private void Start()
     {
-        if(pilarIntacto != null) pilarIntacto.SetActive(true);
-        if(pilarDestruido != null) pilarDestruido.SetActive(false);
+        if (pillarIntact != null) pillarIntact.SetActive(true);
+        if (pillarDestroyed != null) pillarDestroyed.SetActive(false);
 
         if (bossAssociado == null) bossAssociado = FindFirstObjectByType<FinalBossAI>();
         if (novoBossAssociado == null) novoBossAssociado = FindFirstObjectByType<BossController>();
@@ -39,22 +42,22 @@ public class BossPillar : MonoBehaviour, IInteractable
     {
         if (isLastPillar && other.CompareTag("Player"))
         {
-            AtivarCutsceneFinal(other.gameObject);
+            TriggerFinalCutscene(other.gameObject);
             return;
         }
 
-        VerificarColisaoComBoss(other.gameObject);
+        CheckBossCollision(other.gameObject);
     }
 
     private void OnCollisionEnter(Collision collision)
     {
         if (isLastPillar && collision.gameObject.CompareTag("Player"))
         {
-            AtivarCutsceneFinal(collision.gameObject);
+            TriggerFinalCutscene(collision.gameObject);
             return;
         }
 
-        VerificarColisaoComBoss(collision.gameObject);
+        CheckBossCollision(collision.gameObject);
     }
 
 
@@ -63,21 +66,17 @@ public class BossPillar : MonoBehaviour, IInteractable
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
-    private void AtivarCutsceneFinal(GameObject jogador)
+    private void TriggerFinalCutscene(GameObject player)
     {
         if (novoBossAssociado != null && novoBossAssociado.currentPhase == BossController.BossPhase.ReadyToDie)
-        {
             novoBossAssociado.ExecuteFinalCutscene();
-        }
         else if (bossAssociado != null && bossAssociado.IsReadyForExecution())
-        {
-            bossAssociado.ExecuteFinalCutscene(jogador.transform);
-        }
+            bossAssociado.ExecuteFinalCutscene(player.transform);
     }
 
-    private void VerificarColisaoComBoss(GameObject obj)
+    private void CheckBossCollision(GameObject obj)
     {
-        if (jaDestruido || isLastPillar) return;
+        if (isDestroyed || isLastPillar) return;
 
         BossController boss = obj.GetComponentInParent<BossController>();
         if (boss == null) boss = obj.GetComponent<BossController>();
@@ -86,13 +85,13 @@ public class BossPillar : MonoBehaviour, IInteractable
         {
             if (boss.currentState is BossState_PillarCharge chargeState)
             {
-                ReceberImpactoDoBoss();
+                HandleBossImpact();
                 chargeState.OnPillarHit(boss);
 
                 if (boss.health != null)
                 {
                     bool wasInvul = boss.health.isInvulnerable;
-                    boss.health.isInvulnerable = false; 
+                    boss.health.isInvulnerable = false;
                     boss.health.TakeDamage(10f);
                     boss.health.isInvulnerable = wasInvul;
                 }
@@ -106,31 +105,31 @@ public class BossPillar : MonoBehaviour, IInteractable
     // ---------------------------------------------
     //  PUBLIC METHODS
     // ---------------------------------------------
-    public void ReceberImpactoDoBoss()
+    public void HandleBossImpact()
     {
-        if(jaDestruido || isLastPillar) return;
+        if (isDestroyed || isLastPillar) return;
 
-        jaDestruido = true;
+        isDestroyed = true;
 
-        if(pilarDestruido != null) 
+        if (pillarDestroyed != null)
         {
-            GameObject destrocos = Instantiate(pilarDestruido);
-            destrocos.transform.position = pilarIntacto != null ? pilarIntacto.transform.position : transform.position;
-            destrocos.transform.rotation = pilarIntacto != null ? pilarIntacto.transform.rotation : transform.rotation;
-            destrocos.SetActive(true);
+            GameObject debris = Instantiate(pillarDestroyed);
+            debris.transform.position = pillarIntact != null ? pillarIntact.transform.position : transform.position;
+            debris.transform.rotation = pillarIntact != null ? pillarIntact.transform.rotation : transform.rotation;
+            debris.SetActive(true);
         }
 
-        if(pilarIntacto != null) pilarIntacto.SetActive(false);
+        if (pillarIntact != null) pillarIntact.SetActive(false);
     }
 
     public void Interact(GameObject interactor)
     {
-        if(isLastPillar) AtivarCutsceneFinal(interactor);
+        if (isLastPillar) TriggerFinalCutscene(interactor);
     }
 
-    public string GetInteractMessage() 
+    public string GetInteractMessage()
     {
-        if(isLastPillar)
+        if (isLastPillar)
         {
             if (novoBossAssociado != null && novoBossAssociado.currentPhase == BossController.BossPhase.ReadyToDie) return "Finalizar!";
             if (bossAssociado != null && bossAssociado.IsReadyForExecution()) return "Finalizar!";

@@ -46,8 +46,12 @@ public class FlowFreeUI : MonoBehaviour
     // ---------------------------------------------
     //  PUBLIC METHODS
     // ---------------------------------------------
-    public void DrawGrid(PuzzleData puzzle)
+    public void DrawGrid(PuzzleData puzzle, FlowFreeGame gameOverride = null)
     {
+        if (gameOverride != null) game = gameOverride;
+        if (game == null) game = GetComponent<FlowFreeGame>();
+        if (cellPrefab == null || gridContainer == null || puzzle == null || game == null) return;
+
         ClearGrid();
 
         float totalSize = 5 * cellSize + 4 * cellSpacing;
@@ -59,11 +63,13 @@ public class FlowFreeUI : MonoBehaviour
             {
                 GameObject cellObj = Instantiate(cellPrefab, gridContainer);
                 RectTransform rect = cellObj.GetComponent<RectTransform>();
-
-                float posX = offset + x * (cellSize + cellSpacing);
-                float posY = -offset - y * (cellSize + cellSpacing);
-                rect.anchoredPosition = new Vector2(posX, posY);
-                rect.sizeDelta = new Vector2(cellSize, cellSize);
+                if (rect != null)
+                {
+                    float posX = offset + x * (cellSize + cellSpacing);
+                    float posY = -offset - y * (cellSize + cellSpacing);
+                    rect.anchoredPosition = new Vector2(posX, posY);
+                    rect.sizeDelta = new Vector2(cellSize, cellSize);
+                }
 
                 Image bg = cellObj.GetComponent<Image>();
                 if (bg != null) bg.color = Color.white;
@@ -86,13 +92,8 @@ public class FlowFreeUI : MonoBehaviour
                 cells[x, y] = cell;
             }
         }
-
-        foreach (ColorPair pair in puzzle.pairs)
-        {
-            cells[pair.start.x, pair.start.y].UpdateVisual();
-            cells[pair.end.x, pair.end.y].UpdateVisual();
-        }
     }
+
 
 
 
@@ -104,6 +105,9 @@ public class FlowFreeUI : MonoBehaviour
     {
         if (gridContainer == null) return;
         foreach (Transform child in gridContainer)
+        {
+            child.gameObject.SetActive(false);
             Destroy(child.gameObject);
+        }
     }
 }

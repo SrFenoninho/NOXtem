@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 using System.Collections;
 
 public enum PanelTransition
@@ -16,13 +15,24 @@ public enum PanelTransition
 [System.Serializable]
 public class HQPanel
 {
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
     [Tooltip("Image/sprite to display")]
+    public Sprite sprite;
+
+    [Tooltip("Time in seconds this image stays on screen before advancing automatically (set 0 for click-only)")]
+    [UnityEngine.Serialization.FormerlySerializedAs("tempoDeEspera")]
+    public float displayTime = 3f;
+
+    [Tooltip("Transition animation for this panel")]
+    [UnityEngine.Serialization.FormerlySerializedAs("tipoAnimacao")]
+    public PanelTransition transition = PanelTransition.LeftToRight;
+
+    [Tooltip("Transition speed in seconds")]
+    [UnityEngine.Serialization.FormerlySerializedAs("velocidadeAnimacao")]
+    public float transitionSpeed = 1f;
+}
+
+public class HQCutscene : MonoBehaviour
+{
 
 
 
@@ -30,43 +40,40 @@ public class HQPanel
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    public Sprite sprite;
-
-    [Tooltip("Time in seconds this image stays on screen before advancing automatically (set 0 for click-only)")]
-    public float displayTime = 3f;
-
-    [Tooltip("Transition animation for this panel")]
-    public PanelTransition transition = PanelTransition.LeftToRight;
-
-    [Tooltip("Transition speed in seconds")]
-    public float transitionSpeed = 1f;
-}
-
-public class HQCutscene : MonoBehaviour
-{
     [Header("Auto Start")]
     [Tooltip("If enabled, the cutscene starts immediately when the scene loads")]
+    [UnityEngine.Serialization.FormerlySerializedAs("arrancaSozinhoAoIniciar")]
     public bool startOnLoad = true;
 
     [Header("Visual Settings")]
     [Tooltip("Main panel image where the new sprite appears (Image Type must be Filled)")]
+    [UnityEngine.Serialization.FormerlySerializedAs("imagemDaHQ")]
     public Image panelImage;
 
     [Tooltip("A second Image placed behind panelImage to show the previous panel during transition")]
+    [UnityEngine.Serialization.FormerlySerializedAs("imagemFundo")]
     public Image backgroundImage;
 
     [Tooltip("List of all panels")]
+    [UnityEngine.Serialization.FormerlySerializedAs("paineisHQ")]
     public HQPanel[] panels;
 
     [Header("Next Scene")]
     [Tooltip("Exact scene name (e.g. Floor1)")]
+    [UnityEngine.Serialization.FormerlySerializedAs("nomeDaProximaCena")]
     public string nextSceneName;
 
 
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
     private int currentIndex = 0;
     private bool cutsceneActive = false;
     private bool inAnimation = false;
     private float readTimer = 0f;
+    private Coroutine animateCoroutine;
 
 
 
@@ -77,6 +84,8 @@ public class HQCutscene : MonoBehaviour
     // ---------------------------------------------
     void Start()
     {
+        Time.timeScale = 1f;
+
         if (panelImage != null) panelImage.type = Image.Type.Filled;
         if (backgroundImage != null) backgroundImage.type = Image.Type.Simple;
 
@@ -86,15 +95,23 @@ public class HQCutscene : MonoBehaviour
     void Update()
     {
         if (!cutsceneActive || inAnimation) return;
+        if (panels == null || currentIndex < 0 || currentIndex >= panels.Length) return;
+
+        HQPanel currentPanel = panels[currentIndex];
+        if (currentPanel == null)
+        {
+            AdvancePanel();
+            return;
+        }
 
         if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))
         {
             AdvancePanel();
         }
-        else if (panels[currentIndex].displayTime > 0)
+        else if (currentPanel.displayTime > 0f)
         {
-            readTimer += Time.deltaTime;
-            if (readTimer >= panels[currentIndex].displayTime)
+            readTimer += Time.unscaledDeltaTime;
+            if (readTimer >= currentPanel.displayTime)
                 AdvancePanel();
         }
     }
@@ -108,15 +125,25 @@ public class HQCutscene : MonoBehaviour
     // ---------------------------------------------
     public void StartCutscene()
     {
-        if (panels == null || panels.Length == 0) return;
+        if (panelImage == null || panels == null || panels.Length == 0) return;
 
+        if (animateCoroutine != null)
+        {
+            StopCoroutine(animateCoroutine);
+            animateCoroutine = null;
+        }
+
+        Time.timeScale = 1f;
         currentIndex = 0;
+        readTimer = 0f;
+        inAnimation = false;
+
         panelImage.gameObject.SetActive(true);
         if (backgroundImage != null) backgroundImage.gameObject.SetActive(true);
 
         cutsceneActive = true;
 
-        StartCoroutine(AnimatePanel(panels[currentIndex]));
+        animateCoroutine = StartCoroutine(AnimatePanel(panels[currentIndex]));
     }
 
 
@@ -131,27 +158,41 @@ public class HQCutscene : MonoBehaviour
         readTimer = 0f;
 
         if (currentIndex < panels.Length)
-            StartCoroutine(AnimatePanel(panels[currentIndex]));
+        {
+            if (animateCoroutine != null) StopCoroutine(animateCoroutine);
+            animateCoroutine = StartCoroutine(AnimatePanel(panels[currentIndex]));
+        }
         else
+        {
             FinishCutscene();
+        }
     }
 
     IEnumerator AnimatePanel(HQPanel panel)
     {
+        if (panel == null || panelImage == null)
+        {
+            inAnimation = false;
+            yield break;
+        }
+
         inAnimation = true;
 
         if (backgroundImage != null)
         {
-            backgroundImage.sprite = (currentIndex == 0) ? null : panels[currentIndex - 1].sprite;
-            backgroundImage.color = new Color(1f, 1f, 1f, 1f);
+            bool hasPrev = currentIndex > 0 && panels[currentIndex - 1] != null;
+            backgroundImage.sprite = hasPrev ? panels[currentIndex - 1].sprite : null;
+            backgroundImage.color = hasPrev ? Color.white : Color.black;
         }
 
         panelImage.sprite = panel.sprite;
-        panelImage.color = new Color(1f, 1f, 1f, 1f);
+        panelImage.color = panel.transition == PanelTransition.SmoothFade
+            ? new Color(1f, 1f, 1f, 0f)
+            : Color.white;
 
         ConfigureImageDirection(panel.transition);
 
-        if (panel.transition == PanelTransition.None || panel.transitionSpeed <= 0)
+        if (panel.transition == PanelTransition.None || panel.transitionSpeed <= 0f)
         {
             panelImage.fillAmount = 1f;
         }
@@ -162,7 +203,7 @@ public class HQCutscene : MonoBehaviour
             float t = 0f;
             while (t < 1f)
             {
-                t += Time.deltaTime / panel.transitionSpeed;
+                t += Time.unscaledDeltaTime / panel.transitionSpeed;
                 panelImage.color = new Color(1f, 1f, 1f, Mathf.Clamp01(t));
                 yield return null;
             }
@@ -172,15 +213,16 @@ public class HQCutscene : MonoBehaviour
             float t = 0f;
             while (t < 1f)
             {
-                t += Time.deltaTime / panel.transitionSpeed;
+                t += Time.unscaledDeltaTime / panel.transitionSpeed;
                 panelImage.fillAmount = Mathf.Clamp01(t);
                 yield return null;
             }
         }
 
-        panelImage.color = new Color(1f, 1f, 1f, 1f);
+        panelImage.color = Color.white;
         panelImage.fillAmount = 1f;
         inAnimation = false;
+        animateCoroutine = null;
     }
 
     void ConfigureImageDirection(PanelTransition dir)
@@ -214,10 +256,12 @@ public class HQCutscene : MonoBehaviour
         cutsceneActive = false;
 
         if (!string.IsNullOrEmpty(nextSceneName))
+        {
             LoadingManager.Carregar(nextSceneName);
+        }
         else
         {
-            panelImage.gameObject.SetActive(false);
+            if (panelImage != null) panelImage.gameObject.SetActive(false);
             if (backgroundImage != null) backgroundImage.gameObject.SetActive(false);
         }
     }

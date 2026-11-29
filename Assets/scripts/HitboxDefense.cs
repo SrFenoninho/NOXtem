@@ -22,58 +22,7 @@ public class HitboxDefense : MonoBehaviour
     //  PRIVATE STATE
     // ---------------------------------------------
     private GameObject currentDefenseWall;
-
-
-
-
-
-    // ---------------------------------------------
-    //  PUBLIC METHODS
-    // ---------------------------------------------
-    public void ActivateDefense()
-    {
-        if (currentDefenseWall != null) return;
-
-        if (defenseWallPrefab != null && spawnPoint != null)
-        {
-            currentDefenseWall = Instantiate(defenseWallPrefab, spawnPoint.position, spawnPoint.rotation, spawnPoint);
-
-            PlayerHealth ph = GetPlayerHealth();
-            if(ph != null) ph.isDefending = true;
-
-        }
-    }
-
-    public void DeactivateDefense()
-    {
-        if (currentDefenseWall != null)
-        {
-            Destroy(currentDefenseWall);
-            currentDefenseWall = null;
-
-            PlayerHealth ph = GetPlayerHealth();
-            if(ph != null) ph.isDefending = false;
-
-        }
-    }
-
-
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE METHODS
-    // ---------------------------------------------
-    private PlayerHealth GetPlayerHealth()
-    {
-        PlayerHealth ph = GetComponentInParent<PlayerHealth>();
-        if (ph == null)
-        {
-            GameObject p = GameObject.FindGameObjectWithTag("Player");
-            if (p != null) ph = p.GetComponent<PlayerHealth>();
-        }
-        return ph;
-    }
+    private bool isDefenseActive = false;
 
 
 
@@ -82,6 +31,16 @@ public class HitboxDefense : MonoBehaviour
     // ---------------------------------------------
     //  UNITY
     // ---------------------------------------------
+    private void OnDisable()
+    {
+        DeactivateDefense();
+    }
+
+    private void OnDestroy()
+    {
+        DeactivateDefense();
+    }
+
     private void OnDrawGizmos()
     {
         if (spawnPoint != null)
@@ -94,5 +53,63 @@ public class HitboxDefense : MonoBehaviour
             Gizmos.color = Color.cyan;
             Gizmos.DrawWireCube(Vector3.zero, new Vector3(2.6f, 2.0f, 0.4f));
         }
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public void ActivateDefense()
+    {
+        if (isDefenseActive) return;
+
+        isDefenseActive = true;
+
+        if (defenseWallPrefab != null && spawnPoint != null && currentDefenseWall == null)
+            currentDefenseWall = Instantiate(defenseWallPrefab, spawnPoint.position, spawnPoint.rotation, spawnPoint);
+
+        PlayerHealth ph = GetPlayerHealth();
+        if (ph != null) ph.isDefending = true;
+    }
+
+    public void DeactivateDefense()
+    {
+        if (!isDefenseActive && currentDefenseWall == null) return;
+
+        isDefenseActive = false;
+
+        if (currentDefenseWall != null)
+        {
+            Destroy(currentDefenseWall);
+            currentDefenseWall = null;
+        }
+
+        PlayerHealth ph = GetPlayerHealth();
+        if (ph != null) ph.isDefending = false;
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE METHODS
+    // ---------------------------------------------
+    private PlayerHealth GetPlayerHealth()
+    {
+        PlayerHealth ph = GetComponentInParent<PlayerHealth>();
+        if (ph != null && ph.enabled)
+            return ph;
+
+        foreach (PlayerHealth candidate in FindObjectsByType<PlayerHealth>(FindObjectsSortMode.None))
+        {
+            if (candidate != null && candidate.enabled)
+                return candidate;
+        }
+
+        return ph;
     }
 }

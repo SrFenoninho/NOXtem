@@ -35,9 +35,17 @@ public class EnemySpawn : MonoBehaviour
     // ---------------------------------------------
     void Start()
     {
-        EnemyCombatManager.Clear();
         SpawnAllEnemies();
     }
+
+    void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(transform.position, spawnRadius);
+        Gizmos.color = Color.green;
+        Gizmos.DrawWireSphere(transform.position, spawnRadius * 0.3f);
+    }
+
 
 
 
@@ -51,22 +59,41 @@ public class EnemySpawn : MonoBehaviour
             SpawnEnemy();
     }
 
+    Vector3 FindValidSpawnPosition()
+    {
+        int groundMask = ~LayerMask.GetMask("Player", "Enemy", "EnemyKnockback", "Ignore Raycast");
+
+        for (int attempt = 0; attempt < 12; attempt++)
+        {
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float distance = Random.Range(spawnRadius * 0.3f, spawnRadius);
+
+            Vector3 candidate = transform.position + new Vector3(
+                Mathf.Cos(angle) * distance,
+                spawnHeightOffset,
+                Mathf.Sin(angle) * distance
+            );
+
+            if (Physics.Raycast(candidate + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 12f, groundMask, QueryTriggerInteraction.Ignore))
+                return hit.point + Vector3.up * spawnHeightOffset;
+        }
+
+        float fallbackAngle = Random.Range(0f, Mathf.PI * 2f);
+        float fallbackDist = Random.Range(spawnRadius * 0.3f, spawnRadius);
+        return transform.position + new Vector3(
+            Mathf.Cos(fallbackAngle) * fallbackDist,
+            spawnHeightOffset,
+            Mathf.Sin(fallbackAngle) * fallbackDist
+        );
+    }
+
     void SpawnEnemy()
     {
-        float angle = Random.Range(0f, Mathf.PI * 2f);
-        float distance = Random.Range(spawnRadius * 0.3f, spawnRadius);
-
-        Vector3 spawnPos = transform.position + new Vector3(
-            Mathf.Cos(angle) * distance,
-            spawnHeightOffset,
-            Mathf.Sin(angle) * distance
-        );
+        Vector3 spawnPos = FindValidSpawnPosition();
 
         if (cloneSpawnerPrefab != null && enemyPrefab != null)
         {
             GameObject spawnerObj = Instantiate(cloneSpawnerPrefab, spawnPos, Quaternion.identity);
-            currentEnemies++;
-
             EnemyCloneSpawner spawner = spawnerObj.GetComponent<EnemyCloneSpawner>();
             if (spawner != null)
             {
@@ -78,8 +105,6 @@ public class EnemySpawn : MonoBehaviour
         else if (enemyPrefab != null)
         {
             GameObject enemy = Instantiate(enemyPrefab, spawnPos, Quaternion.identity);
-            currentEnemies++;
-
             EnemyAI ai = enemy.GetComponent<EnemyAI>();
             if (ai != null)
             {
@@ -88,20 +113,13 @@ public class EnemySpawn : MonoBehaviour
                 ai.enemyPrefab = enemyPrefab;
                 ai.cloneSpawnerPrefab = cloneSpawnerPrefab;
                 ai.OnDeath += HandleEnemyDeath;
+                EnemyCombatManager.Register(ai);
             }
         }
     }
 
     void HandleEnemyDeath()
     {
-        currentEnemies--;
-    }
-
-    void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, spawnRadius);
-        Gizmos.color = Color.green;
-        Gizmos.DrawWireSphere(transform.position, spawnRadius * 0.3f);
+        currentEnemies = EnemyCombatManager.EnemyCount;
     }
 }

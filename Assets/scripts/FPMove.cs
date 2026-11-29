@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 
 public class FPMove : MonoBehaviour
@@ -19,7 +18,6 @@ public class FPMove : MonoBehaviour
 
     [Header("Ground Check")]
     public float groundDistance = 0.3f;
-
     public LayerMask groundMask;
 
     [Header("Camera Settings")]
@@ -61,16 +59,16 @@ public class FPMove : MonoBehaviour
     //  PRIVATE STATE
     // ---------------------------------------------
     private Renderer[] bodyRenderers;
+    private bool bodyVisible = true;
 
-    CharacterController controller;
-    Transform playerCamera;
-    Camera cam;
-    AudioSource audioSource;
+    private CharacterController controller;
+    private Transform playerCamera;
+    private AudioSource audioSource;
 
-    Vector3 moveDir;
-    float xRotation = 0f;
-    bool isGrounded;
-    bool wasGrounded;
+    private Vector3 moveDir;
+    private float xRotation = 0f;
+    private bool isGrounded = true;
+    private bool wasGrounded = true;
 
     private float defaultCameraY;
     private float bobTimer = 0f;
@@ -100,9 +98,16 @@ public class FPMove : MonoBehaviour
     void Start()
     {
         controller = GetComponent<CharacterController>();
-        controller.center = new Vector3(0, controller.height / 2, 0);
-        playerCamera = GetComponentInChildren<Camera>().transform;
-        cam = playerCamera.GetComponent<Camera>();
+        if (controller == null)
+        {
+            enabled = false;
+            return;
+        }
+        controller.center = new Vector3(0f, controller.height / 2f, 0f);
+
+        Camera childCam = GetComponentInChildren<Camera>();
+        if (childCam != null)
+            playerCamera = childCam.transform;
 
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null)
@@ -112,9 +117,7 @@ public class FPMove : MonoBehaviour
             anim = GetComponentInChildren<Animator>();
 
         if (bodyRoot != null)
-        {
             bodyRenderers = bodyRoot.GetComponentsInChildren<Renderer>();
-        }
 
         mouseSensitivity = PlayerPrefs.GetFloat("Sensitivity", 100f);
 
@@ -124,7 +127,9 @@ public class FPMove : MonoBehaviour
         if (groundMask == 0)
             groundMask = ~LayerMask.GetMask("Player");
 
-        defaultCameraY = playerCamera.localPosition.y;
+        if (playerCamera != null)
+            defaultCameraY = playerCamera.localPosition.y;
+
         previousPosition = transform.position;
         defaultSpeed = speed;
 
@@ -135,12 +140,14 @@ public class FPMove : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale == 0f) return;
+
         wasGrounded = isGrounded;
 
         Vector3 spherePos = new Vector3(transform.position.x,
                                         transform.position.y + controller.radius,
                                         transform.position.z);
-        bool rayGrounded = Physics.CheckSphere(spherePos, controller.radius + groundDistance, groundMask);
+        bool rayGrounded = Physics.CheckSphere(spherePos, controller.radius + groundDistance, groundMask, QueryTriggerInteraction.Ignore);
         isGrounded = controller.isGrounded || rayGrounded;
 
         if (isGrounded && !wasGrounded)
@@ -152,19 +159,35 @@ public class FPMove : MonoBehaviour
 
         HandleCrouch(currentIsSprinting);
 
-        if (useHeadBob && isGrounded)
+        if (!inputBlocked)
         {
-            bool isMoving = !inputBlocked && (Input.GetAxisRaw("Horizontal") != 0 || Input.GetAxisRaw("Vertical") != 0);
-            HandleHeadBob(isMoving ? (currentIsSprinting ? sprintSpeed : speed) : 0);
+            if (useHeadBob && isGrounded)
+            {
+                bool isMoving = Input.GetAxisRaw("Horizontal") != 0f || Input.GetAxisRaw("Vertical") != 0f;
+                float bobMoveSpeed = isCrouching ? crouchSpeed : (currentIsSprinting ? sprintSpeed : speed);
+                HandleHeadBob(isMoving ? bobMoveSpeed : 0f);
+            }
+            else
+            {
+                bobTimer = 0f;
+                currentBobOffset = Mathf.Lerp(currentBobOffset, 0f, Time.deltaTime * 5f);
+            }
+
+            if (playerCamera != null)
+            {
+                Vector3 newPos = playerCamera.localPosition;
+                newPos.y = defaultCameraY + (useHeadBob ? currentBobOffset : 0f);
+                playerCamera.localPosition = newPos;
+            }
         }
 
-        if (useStuckDetection)
+        if (useStuckDetection && !inputBlocked)
             HandleStuckDetection();
     }
 
     void LateUpdate()
     {
-        if (inputBlocked || cameraBlocked) return;
+        if (Time.timeScale == 0f || inputBlocked || cameraBlocked || playerCamera == null) return;
 
         float mouseX = Input.GetAxis("Mouse X") * (mouseSensitivity * 0.05f);
         float mouseY = Input.GetAxis("Mouse Y") * (mouseSensitivity * 0.05f);
@@ -178,7 +201,27 @@ public class FPMove : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (inputBlocked) return;
+        if (controller == null || !controller.enabled) return;
+
+        if (inputBlocked)
+        {
+            moveDir.x = 0f;
+            moveDir.z = 0f;
+            if (isGrounded)
+                moveDir.y = -stickToGroundForce;
+            else
+                moveDir += Physics.gravity * gravityMultiplier * Time.fixedDeltaTime;
+
+            controller.Move(moveDir * Time.fixedDeltaTime);
+
+            if (anim != null)
+            {
+                anim.SetBool("isWalking", false);
+                anim.SetBool("isRunning", false);
+                anim.SetBool("isCrouching", isCrouching);
+            }
+            return;
+        }
 
         float x = Input.GetAxisRaw("Horizontal");
         float z = Input.GetAxisRaw("Vertical");
@@ -202,7 +245,7 @@ public class FPMove : MonoBehaviour
 
         controller.Move(moveDir * Time.fixedDeltaTime);
 
-        if (isGrounded && inputDir.magnitude > 0)
+        if (isGrounded && inputDir.magnitude > 0f)
             HandleFootsteps(currentSpeed);
 
         if (anim != null)
@@ -217,14 +260,59 @@ public class FPMove : MonoBehaviour
 
 
 
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public void ForceCrouch()
+    {
+        if (!isCrouching)
+        {
+            isCrouching = true;
+            SetBodyVisibility(false);
+        }
+    }
+
+    public void TryStandUp()
+    {
+        if (isCrouching && CanStandUp())
+            isCrouching = false;
+    }
+
+    public void ResetCameraPitch()
+    {
+        xRotation = 0f;
+        if (playerCamera != null)
+            playerCamera.localRotation = Quaternion.identity;
+    }
+
+    public void ResetVelocity()
+    {
+        moveDir = Vector3.zero;
+    }
+
+    public void SyncCameraRotation()
+    {
+        if (playerCamera == null) return;
+        xRotation = playerCamera.localEulerAngles.x;
+        if (xRotation > 180f) xRotation -= 360f;
+        xRotation = Mathf.Clamp(xRotation, -70f, 70f);
+    }
+
+    public float CurrentCameraY => defaultCameraY;
+
+
+
+
+
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
     void HandleHeadBob(float currentSpeed)
     {
-        if (currentSpeed > 0)
+        if (currentSpeed > 0f)
         {
-            float rawMultiplier = defaultSpeed > 0 ? (currentSpeed / defaultSpeed) : 1f;
+            float rawMultiplier = defaultSpeed > 0f ? (currentSpeed / defaultSpeed) : 1f;
             float speedMultiplier = rawMultiplier > 1f ? Mathf.Lerp(1f, rawMultiplier, 0.5f) : rawMultiplier;
 
             bobTimer += Time.deltaTime * (bobSpeed * speedMultiplier);
@@ -235,20 +323,17 @@ public class FPMove : MonoBehaviour
             bobTimer = 0f;
             currentBobOffset = Mathf.Lerp(currentBobOffset, 0f, Time.deltaTime * 5f);
         }
-
-        Vector3 newPos = playerCamera.localPosition;
-        newPos.y = defaultCameraY + currentBobOffset;
-        playerCamera.localPosition = newPos;
     }
 
     void HandleFootsteps(float currentSpeed)
     {
-        if (Time.time >= nextFootstep && footstepSounds.Length > 0)
+        if (Time.time >= nextFootstep && footstepSounds != null && footstepSounds.Length > 0)
         {
             int randomIndex = Random.Range(0, footstepSounds.Length);
-            audioSource.PlayOneShot(footstepSounds[randomIndex]);
+            AudioClip clip = footstepSounds[randomIndex];
+            if (clip != null) audioSource.PlayOneShot(clip);
 
-            float rawMultiplier = defaultSpeed > 0 ? (currentSpeed / defaultSpeed) : 1f;
+            float rawMultiplier = defaultSpeed > 0f ? (currentSpeed / defaultSpeed) : 1f;
             float speedMultiplier = rawMultiplier > 1f ? Mathf.Lerp(1f, rawMultiplier, 0.5f) : rawMultiplier;
             float currentInterval = speedMultiplier > 0f ? (footstepInterval / speedMultiplier) : footstepInterval;
 
@@ -258,9 +343,7 @@ public class FPMove : MonoBehaviour
 
     void HandleCrouch(bool isSprinting)
     {
-        if (inputBlocked) return;
-
-        if (Input.GetKeyDown(KeyCode.LeftControl))
+        if (!inputBlocked && Input.GetKeyDown(KeyCode.LeftControl))
         {
             if (isCrouching)
             {
@@ -282,21 +365,20 @@ public class FPMove : MonoBehaviour
 
         currentHeight = Mathf.Lerp(currentHeight, targetHeight, Time.deltaTime * crouchTransitionSpeed);
         controller.height = currentHeight;
-        controller.center = new Vector3(0, currentHeight / 2f, 0);
+        controller.center = new Vector3(0f, currentHeight / 2f, 0f);
 
         defaultCameraY = Mathf.Lerp(defaultCameraY, targetCamY, Time.deltaTime * crouchTransitionSpeed);
 
         if (!isCrouching && defaultCameraY >= targetCamY - 0.01f)
-        {
             SetBodyVisibility(true);
-        }
     }
 
     bool CanStandUp()
     {
         float checkDistance = standingHeight - crouchHeight;
+        if (checkDistance <= 0f) return true;
         Vector3 origin = transform.position + Vector3.up * crouchHeight;
-        return !Physics.Raycast(origin, Vector3.up, checkDistance, groundMask);
+        return !Physics.Raycast(origin, Vector3.up, checkDistance, groundMask, QueryTriggerInteraction.Ignore);
     }
 
     void HandleStuckDetection()
@@ -306,7 +388,8 @@ public class FPMove : MonoBehaviour
             stuckTimer += Time.deltaTime;
             if (stuckTimer >= stuckTimeLimit)
             {
-                moveDir.y = Mathf.Sqrt(stuckRecoveryHeight * -2f * gravity);
+                float g = Mathf.Abs(Physics.gravity.y);
+                moveDir.y = Mathf.Sqrt(Mathf.Max(0f, stuckRecoveryHeight * 2f * g));
                 stuckTimer = 0f;
             }
         }
@@ -319,35 +402,11 @@ public class FPMove : MonoBehaviour
 
     void SetBodyVisibility(bool visible)
     {
-        if (bodyRenderers == null) return;
+        if (bodyVisible == visible || bodyRenderers == null) return;
+        bodyVisible = visible;
         foreach (Renderer r in bodyRenderers)
         {
             if (r != null) r.enabled = visible;
         }
     }
-
-
-
-
-
-    // ---------------------------------------------
-    //  PUBLIC METHODS
-    // ---------------------------------------------
-    public void ForceCrouch()
-    {
-        if (!isCrouching)
-        {
-            isCrouching = true;
-            SetBodyVisibility(false);
-        }
-    }
-
-    public void SyncCameraRotation()
-    {
-        xRotation = playerCamera.localEulerAngles.x;
-        if (xRotation > 180f) xRotation -= 360f;
-        xRotation = Mathf.Clamp(xRotation, -70f, 70f);
-    }
-
-    public float CurrentCameraY => defaultCameraY;
 }

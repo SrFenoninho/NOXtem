@@ -18,12 +18,6 @@ public class RotateObject : MonoBehaviour
     public Vector3 particleOffset = new Vector3(0f, 0f, -0.5f);
     public Color particleColor = Color.white;
     public Texture particleTexture;
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
     [Range(5, 50f)]
     public int emissionRate = 10;
     [Range(0.1f, 2f)]
@@ -31,8 +25,16 @@ public class RotateObject : MonoBehaviour
     public float particleLifetime = 3f;
     public float particleRotationSpeed = 0.5f;
 
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
     private ParticleSystem particles;
-    private MeshRenderer meshRenderer;
+    private Material particleMaterial;
+    private Renderer meshRenderer;
     private bool effectsStopped = false;
 
 
@@ -44,7 +46,7 @@ public class RotateObject : MonoBehaviour
     // ---------------------------------------------
     void Start()
     {
-        meshRenderer = GetComponent<MeshRenderer>();
+        meshRenderer = GetComponentInChildren<Renderer>();
         if (useParticles)
             CreateParticleSystem();
     }
@@ -52,13 +54,21 @@ public class RotateObject : MonoBehaviour
     void Update()
     {
         if (!effectsStopped && meshRenderer != null && !meshRenderer.enabled)
-        {
             StopEffects();
-        }
 
         if (!effectsStopped)
             transform.Rotate(rotationSpeed * Time.deltaTime);
     }
+
+    void OnDestroy()
+    {
+        if (particleMaterial != null)
+        {
+            Destroy(particleMaterial);
+            particleMaterial = null;
+        }
+    }
+
 
 
 
@@ -76,6 +86,7 @@ public class RotateObject : MonoBehaviour
 
 
 
+
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
@@ -84,7 +95,7 @@ public class RotateObject : MonoBehaviour
         GameObject particleObj = new GameObject("Particles");
         particleObj.transform.SetParent(transform);
 
-        Renderer rend = GetComponent<Renderer>();
+        Renderer rend = GetComponentInChildren<Renderer>();
         if (rend != null)
             particleObj.transform.position = rend.bounds.center;
         else
@@ -141,21 +152,37 @@ public class RotateObject : MonoBehaviour
 
         var renderer = particles.GetComponent<ParticleSystemRenderer>();
         Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        if (particleShader == null) particleShader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+        if (particleShader == null) particleShader = Shader.Find("Sprites/Default");
 
-        renderer.material = new Material(particleShader);
-        if (particleTexture != null)
+        if (particleShader != null)
         {
-            if (renderer.material.HasProperty("_BaseMap")) renderer.material.SetTexture("_BaseMap", particleTexture);
-            else renderer.material.mainTexture = particleTexture;
-        }
+            particleMaterial = new Material(particleShader);
+            if (particleMaterial.HasProperty("_Surface"))
+            {
+                particleMaterial.SetFloat("_Surface", 1f);
+                particleMaterial.SetFloat("_Blend", 0f);
+                particleMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                particleMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                particleMaterial.SetFloat("_ZWrite", 0f);
+                particleMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                particleMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            }
 
-        if (renderer.material.HasProperty("_BaseColor"))
-            renderer.material.SetColor("_BaseColor", particleColor);
-        else if (renderer.material.HasProperty("_TintColor"))
-            renderer.material.SetColor("_TintColor", particleColor);
-        else if (renderer.material.HasProperty("_Color"))
-            renderer.material.color = particleColor;
+            if (particleTexture != null)
+            {
+                if (particleMaterial.HasProperty("_BaseMap")) particleMaterial.SetTexture("_BaseMap", particleTexture);
+                else particleMaterial.mainTexture = particleTexture;
+            }
+
+            if (particleMaterial.HasProperty("_BaseColor"))
+                particleMaterial.SetColor("_BaseColor", particleColor);
+            else if (particleMaterial.HasProperty("_TintColor"))
+                particleMaterial.SetColor("_TintColor", particleColor);
+            else if (particleMaterial.HasProperty("_Color"))
+                particleMaterial.color = particleColor;
+
+            renderer.material = particleMaterial;
+        }
 
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
 

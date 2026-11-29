@@ -9,7 +9,7 @@ public class BossPillar : MonoBehaviour, IInteractable
     //  INSPECTOR
     // ---------------------------------------------
     [Header("Models")]
-
+    [UnityEngine.Serialization.FormerlySerializedAs("pilarIntacto")]
     public GameObject pillarIntact;
     [UnityEngine.Serialization.FormerlySerializedAs("pilarDestruido")]
     public GameObject pillarDestroyed;
@@ -37,7 +37,6 @@ public class BossPillar : MonoBehaviour, IInteractable
         if (novoBossAssociado == null) novoBossAssociado = FindFirstObjectByType<BossController>();
     }
 
-
     private void OnTriggerEnter(Collider other)
     {
         if (isLastPillar && other.CompareTag("Player"))
@@ -60,44 +59,6 @@ public class BossPillar : MonoBehaviour, IInteractable
         CheckBossCollision(collision.gameObject);
     }
 
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE METHODS
-    // ---------------------------------------------
-    private void TriggerFinalCutscene(GameObject player)
-    {
-        if (novoBossAssociado != null && novoBossAssociado.currentPhase == BossController.BossPhase.ReadyToDie)
-            novoBossAssociado.ExecuteFinalCutscene();
-        else if (bossAssociado != null && bossAssociado.IsReadyForExecution())
-            bossAssociado.ExecuteFinalCutscene(player.transform);
-    }
-
-    private void CheckBossCollision(GameObject obj)
-    {
-        if (isDestroyed || isLastPillar) return;
-
-        BossController boss = obj.GetComponentInParent<BossController>();
-        if (boss == null) boss = obj.GetComponent<BossController>();
-
-        if (boss != null)
-        {
-            if (boss.currentState is BossState_PillarCharge chargeState)
-            {
-                HandleBossImpact();
-                chargeState.OnPillarHit(boss);
-
-                if (boss.health != null)
-                {
-                    bool wasInvul = boss.health.isInvulnerable;
-                    boss.health.isInvulnerable = false;
-                    boss.health.TakeDamage(10f);
-                    boss.health.isInvulnerable = wasInvul;
-                }
-            }
-        }
-    }
 
 
 
@@ -135,5 +96,36 @@ public class BossPillar : MonoBehaviour, IInteractable
             if (bossAssociado != null && bossAssociado.IsReadyForExecution()) return "Finalizar!";
         }
         return "";
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE METHODS
+    // ---------------------------------------------
+    private void TriggerFinalCutscene(GameObject player)
+    {
+        if (novoBossAssociado != null && novoBossAssociado.currentPhase == BossController.BossPhase.ReadyToDie)
+            novoBossAssociado.ExecuteFinalCutscene();
+        else if (bossAssociado != null && bossAssociado.IsReadyForExecution() && player != null)
+            bossAssociado.ExecuteFinalCutscene(player.transform);
+    }
+
+    private void CheckBossCollision(GameObject obj)
+    {
+        if (isDestroyed || isLastPillar || obj == null) return;
+
+        BossController boss = obj.GetComponentInParent<BossController>();
+
+        if (boss != null && boss.currentState is BossState_PillarCharge chargeState)
+        {
+            HandleBossImpact();
+            chargeState.OnPillarHit(boss);
+
+            if (boss.health != null)
+                boss.health.ApplyDirectDamage(10f);
+        }
     }
 }

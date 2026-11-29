@@ -35,9 +35,6 @@ public class StoryTriggerOnPickup : MonoBehaviour
     public bool triggerInDarkZone = false;
     public bool frozen = false;
 
-    [Header("Glow Settings")]
-    public bool enableGlow = true;
-
 
 
 
@@ -48,9 +45,15 @@ public class StoryTriggerOnPickup : MonoBehaviour
     private float origSpeed;
     private float origSprintSpeed;
     private bool triggered = false;
-    private GlowEmitter triggerGlow;
+    private bool hadWatchObject = false;
+    private bool sequenceActive = false;
+    private bool inputModified = false;
+    private bool speedModified = false;
+    private bool cameraModified = false;
+    private Keys watchedKey;
     private TMP_Text activeSubtitleText;
-    private GameObject createdCanvasObj;
+    private Image activeSubtitleBgImage;
+    private GameObject autoCreatedRootCanvas;
 
 
 
@@ -61,33 +64,42 @@ public class StoryTriggerOnPickup : MonoBehaviour
     // ---------------------------------------------
     void Start()
     {
-        if (enableGlow)
+        hadWatchObject = watchObject != null;
+        if (!hadWatchObject)
         {
-            triggerGlow = GetComponent<GlowEmitter>();
-            if (triggerGlow == null)
-            {
-                triggerGlow = gameObject.AddComponent<GlowEmitter>();
-                triggerGlow.glowColor = Color.white;
-            }
+            enabled = false;
+            return;
         }
+
+        watchedKey = watchObject.GetComponentInChildren<Keys>();
     }
 
     void Update()
     {
-        if (triggered) return;
+        if (triggered || !hadWatchObject) return;
 
-        if (watchObject == null)
+        bool pickedUp = watchObject == null || !watchObject.activeInHierarchy || (watchedKey != null && watchedKey.IsPickedUp);
+        if (pickedUp)
         {
+            if (!triggerInDarkZone && DarknessManager.Instance != null &&
+                (DarknessManager.Instance.IsDark() || DarknessManager.Instance.IsInDarkZone()))
+                return;
+
             triggered = true;
-
-            if (!triggerInDarkZone && DarknessManager.Instance != null && DarknessManager.Instance.IsDark()) return;
-
-            if (triggerGlow != null)
-                triggerGlow.DisableGlow();
-
             StartCoroutine(RunSequence());
         }
     }
+
+    void OnDisable()
+    {
+        RestoreIfInterrupted();
+    }
+
+    void OnDestroy()
+    {
+        RestoreIfInterrupted();
+    }
+
 
 
 
@@ -95,29 +107,72 @@ public class StoryTriggerOnPickup : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
+    void RestorePlayerState()
+    {
+        if (playerMovement != null)
+        {
+            if (inputModified)
+            {
+                playerMovement.inputBlocked = false;
+                inputModified = false;
+            }
+
+            if (speedModified)
+            {
+                playerMovement.speed = origSpeed;
+                playerMovement.sprintSpeed = origSprintSpeed;
+                speedModified = false;
+            }
+
+            if (cameraModified)
+            {
+                playerMovement.cameraBlocked = false;
+                playerMovement.SyncCameraRotation();
+                cameraModified = false;
+            }
+        }
+    }
+
+    void RestoreIfInterrupted()
+    {
+        if (!sequenceActive) return;
+
+        sequenceActive = false;
+        RestorePlayerState();
+        CleanupSubtitles();
+    }
+
     IEnumerator RunSequence()
     {
-        GameStateManager.Instance?.PushState(GameState.Cutscene);
+        sequenceActive = true;
 
         if (playerMovement != null)
         {
-            origSpeed = playerMovement.speed;
-            origSprintSpeed = playerMovement.sprintSpeed;
-
             if (frozen)
             {
                 playerMovement.inputBlocked = true;
+                inputModified = true;
             }
             else if (slowMultiplier > 0f)
             {
+                origSpeed = playerMovement.speed;
+                origSprintSpeed = playerMovement.sprintSpeed;
                 playerMovement.speed = origSpeed * slowMultiplier;
                 playerMovement.sprintSpeed = origSprintSpeed * slowMultiplier;
+                speedModified = true;
             }
 
-            if (lookTarget != null) playerMovement.cameraBlocked = true;
+            if (lookTarget != null)
+            {
+                playerMovement.cameraBlocked = true;
+                cameraModified = true;
+            }
         }
 
-        AudioSource audio = GetComponent<AudioSource>() ?? gameObject.AddComponent<AudioSource>();
+        AudioSource audio = GetComponent<AudioSource>();
+        if (audio == null) audio = gameObject.AddComponent<AudioSource>();
+
+        float voiceStartTime = Time.time;
         if (voiceLine != null)
             audio.PlayOneShot(voiceLine);
 
@@ -125,6 +180,7 @@ public class StoryTriggerOnPickup : MonoBehaviour
 
         float elapsed = 0f;
 
+        Transform playerT = playerMovement != null ? playerMovement.transform : null;
         Camera cam = playerMovement != null ? playerMovement.GetComponentInChildren<Camera>() : null;
         Transform camT = cam != null ? cam.transform : null;
 
@@ -132,51 +188,50 @@ public class StoryTriggerOnPickup : MonoBehaviour
         {
             elapsed += Time.deltaTime;
 
-            if (lookTarget != null && camT != null)
+            if (lookTarget != null && playerT != null)
             {
-                Vector3 dirCam = lookTarget.position - camT.position;
-                float pitch = -Mathf.Asin(Mathf.Clamp(dirCam.normalized.y, -1f, 1f)) * Mathf.Rad2Deg;
+                Vector3 dir = lookTarget.position - playerT.position;
+                dir.y = 0f;
+                if (dir.sqrMagnitude > 0.001f)
+                    playerT.rotation = Quaternion.Slerp(
+                        playerT.rotation,
+                        Quaternion.LookRotation(dir),
+                        Time.deltaTime * lookSpeed);
 
-                camT.localRotation = Quaternion.Slerp(
-                    camT.localRotation,
-                    Quaternion.Euler(pitch, 0f, 0f),
-                    Time.deltaTime * lookSpeed);
+                if (camT != null)
+                {
+                    Vector3 dirCam = lookTarget.position - camT.position;
+                    if (dirCam.sqrMagnitude > 0.0001f)
+                    {
+                        float pitch = -Mathf.Asin(Mathf.Clamp(dirCam.normalized.y, -1f, 1f)) * Mathf.Rad2Deg;
+                        camT.localRotation = Quaternion.Slerp(
+                            camT.localRotation,
+                            Quaternion.Euler(pitch, 0f, 0f),
+                            Time.deltaTime * lookSpeed);
+                    }
+                }
             }
 
             yield return null;
         }
 
-        if (playerMovement != null)
-        {
-            if (frozen)
-            {
-                playerMovement.inputBlocked = false;
-            }
-            else if (slowMultiplier > 0f)
-            {
-                playerMovement.speed = origSpeed;
-                playerMovement.sprintSpeed = origSprintSpeed;
-            }
-
-            if (lookTarget != null)
-            {
-                playerMovement.cameraBlocked = false;
-                playerMovement.SyncCameraRotation();
-            }
-        }
+        RestorePlayerState();
 
         if (subCoroutine != null)
             yield return subCoroutine;
 
         if (voiceLine != null)
-            yield return new WaitForSeconds(Mathf.Max(0f, voiceLine.length - lookDuration));
+        {
+            float remainingAudio = voiceLine.length - (Time.time - voiceStartTime);
+            if (remainingAudio > 0f)
+                yield return new WaitForSeconds(remainingAudio);
+        }
 
         CleanupSubtitles();
 
-        GameStateManager.Instance?.PopState();
+        sequenceActive = false;
+        enabled = false;
     }
-
-    private Image activeSubtitleBgImage;
 
     IEnumerator PlaySubtitles()
     {
@@ -185,7 +240,7 @@ public class StoryTriggerOnPickup : MonoBehaviour
         TMP_Text textComp = GetOrCreateSubtitleText();
         if (textComp == null) yield break;
 
-        Image bgImage = activeSubtitleBgImage != null ? activeSubtitleBgImage : textComp.GetComponentInParent<Image>();
+        Image bgImage = activeSubtitleBgImage != null ? activeSubtitleBgImage : textComp.GetComponentInParent<Image>(true);
 
         foreach (var sub in subtitles)
         {
@@ -201,9 +256,7 @@ public class StoryTriggerOnPickup : MonoBehaviour
             textComp.text = sub.text;
 
             if (bgImage != null)
-            {
                 bgImage.enabled = true;
-            }
 
             if (subtitlePanel != null)
                 subtitlePanel.SetActive(true);
@@ -225,7 +278,7 @@ public class StoryTriggerOnPickup : MonoBehaviour
             activeSubtitleText = subtitleText;
             activeSubtitleText.textWrappingMode = TextWrappingModes.Normal;
 
-            Image parentBg = activeSubtitleText.GetComponentInParent<Image>();
+            Image parentBg = activeSubtitleText.GetComponentInParent<Image>(true);
             if (parentBg == null && activeSubtitleText.transform.parent != null)
             {
                 GameObject customBgObj = new GameObject("SubtitleBackground_Auto", typeof(RectTransform), typeof(Image));
@@ -255,10 +308,9 @@ public class StoryTriggerOnPickup : MonoBehaviour
 
                 activeSubtitleText.transform.SetParent(customBgObj.transform, false);
 
-                LayoutElement layoutElement = activeSubtitleText.gameObject.GetComponent<LayoutElement>() ?? activeSubtitleText.gameObject.AddComponent<LayoutElement>();
+                LayoutElement layoutElement = activeSubtitleText.gameObject.GetComponent<LayoutElement>();
+                if (layoutElement == null) layoutElement = activeSubtitleText.gameObject.AddComponent<LayoutElement>();
                 layoutElement.preferredWidth = 1400f;
-
-                createdCanvasObj = customBgObj;
             }
             else
             {
@@ -267,28 +319,29 @@ public class StoryTriggerOnPickup : MonoBehaviour
             return activeSubtitleText;
         }
 
-        TMP_Text[] allTexts = FindObjectsByType<TMP_Text>(FindObjectsSortMode.None);
+        TMP_Text[] allTexts = FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (TMP_Text t in allTexts)
         {
-            if (t.gameObject.name.ToLower().Contains("subtitle") || t.gameObject.name.ToLower().Contains("legenda"))
+            string lowerName = t.gameObject.name.ToLower();
+            if (lowerName.Contains("subtitle") || lowerName.Contains("legenda"))
             {
                 activeSubtitleText = t;
-                activeSubtitleBgImage = t.GetComponentInParent<Image>();
+                activeSubtitleBgImage = t.GetComponentInParent<Image>(true);
                 return activeSubtitleText;
             }
         }
 
-        createdCanvasObj = new GameObject("SubtitleCanvas_Auto");
-        Canvas canvas = createdCanvasObj.AddComponent<Canvas>();
+        autoCreatedRootCanvas = new GameObject("SubtitleCanvas_Auto");
+        Canvas canvas = autoCreatedRootCanvas.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 998;
 
-        CanvasScaler scaler = createdCanvasObj.AddComponent<CanvasScaler>();
+        CanvasScaler scaler = autoCreatedRootCanvas.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
 
         GameObject bgObj = new GameObject("SubtitleBackground");
-        bgObj.transform.SetParent(createdCanvasObj.transform, false);
+        bgObj.transform.SetParent(autoCreatedRootCanvas.transform, false);
         Image bgImage = bgObj.AddComponent<Image>();
         bgImage.color = new Color(0f, 0f, 0f, 0.75f);
         bgImage.enabled = false;
@@ -337,5 +390,13 @@ public class StoryTriggerOnPickup : MonoBehaviour
 
         if (subtitlePanel != null)
             subtitlePanel.SetActive(false);
+
+        if (autoCreatedRootCanvas != null)
+        {
+            Destroy(autoCreatedRootCanvas);
+            autoCreatedRootCanvas = null;
+            activeSubtitleText = null;
+            activeSubtitleBgImage = null;
+        }
     }
 }

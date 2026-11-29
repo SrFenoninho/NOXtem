@@ -30,16 +30,29 @@ public class DarknessPromptTrigger : MonoBehaviour
     // ---------------------------------------------
     //  UNITY
     // ---------------------------------------------
+    void Awake()
+    {
+        Collider col = GetComponent<Collider>();
+        if (col != null) col.isTrigger = true;
+    }
+
     void OnTriggerEnter(Collider other)
     {
         if (hasTriggered && triggerOnlyOnce) return;
 
-        if (other.CompareTag("Player") || other.GetComponent<FPMove>() != null)
+        if (DarknessManager.Instance != null &&
+            !DarknessManager.Instance.IsDark() &&
+            !DarknessManager.Instance.IsInDarkZone())
+            return;
+
+        if (other.CompareTag("Player") || other.GetComponentInParent<FPMove>() != null)
         {
             Lighter lighter = other.GetComponentInChildren<Lighter>();
+            if (lighter == null) lighter = other.transform.root.GetComponentInChildren<Lighter>();
+
             if (lighter != null && !lighter.IsLit())
             {
-                ObjectiveManager.Instance?.ShowObjective(promptMessage);
+                ObjectiveManager.Instance?.ShowHint(promptMessage, promptDuration);
                 if (triggerOnlyOnce) hasTriggered = true;
             }
         }

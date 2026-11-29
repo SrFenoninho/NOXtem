@@ -10,25 +10,24 @@ public class EnemyCountKill : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Objeto a Subir")]
-
+    [Header("Object To Raise")]
     public Transform targetObject;
     public float riseHeight = 10f;
     public float riseSpeed = 1f;
 
-    [Header("Cutscene do Portao")]
+    [Header("Gate Cutscene")]
     public Camera cutsceneView;
     public float cutsceneDuration = 4f;
     public AudioClip gateMoveSound;
 
-    [Header("Dialogo")]
+    [Header("Dialogue")]
     public AudioClip dialogueClip;
     public float slowMultiplier = 0.5f;
 
-    [Header("Teleporte")]
+    [Header("Teleporter")]
     public Collider teleporterToActivate;
 
-    [Header("Referencias")]
+    [Header("References")]
     public TransformationManager transformationManager;
     public MusicManager musicManager;
     public TPMove tpMove;
@@ -44,6 +43,10 @@ public class EnemyCountKill : MonoBehaviour
     // ---------------------------------------------
     private bool enemiesExisted = false;
     private bool triggered = false;
+    private bool sequenceActive = false;
+    private bool speedModified = false;
+    private float savedSpeed;
+    private float savedSprintSpeed;
     private AudioSource audioSource;
 
 
@@ -82,14 +85,48 @@ public class EnemyCountKill : MonoBehaviour
         }
     }
 
+    void OnDisable()
+    {
+        RestoreStateIfInterrupted();
+    }
+
+    void OnDestroy()
+    {
+        RestoreStateIfInterrupted();
+    }
+
+
 
 
 
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
+    void RestoreStateIfInterrupted()
+    {
+        if (!sequenceActive) return;
+
+        sequenceActive = false;
+
+        if (tpMove != null)
+        {
+            tpMove.inputBlocked = false;
+            if (speedModified)
+            {
+                tpMove.speed = savedSpeed;
+                tpMove.sprintSpeed = savedSprintSpeed;
+                speedModified = false;
+            }
+        }
+
+        if (orbitCam != null) orbitCam.enabled = true;
+        if (transformationManager != null) transformationManager.transformationBlocked = false;
+        GameStateManager.Instance?.PopState(GameState.Cutscene);
+    }
+
     IEnumerator RewardSequence()
     {
+        sequenceActive = true;
         GameStateManager.Instance?.PushState(GameState.Cutscene);
 
         if (transformationManager != null && !transformationManager.IsTPForm())
@@ -135,21 +172,19 @@ public class EnemyCountKill : MonoBehaviour
             yield return new WaitForSeconds(cutsceneDuration);
         }
 
-        if (tpCamera != null && orbitCam != null)
+        if (tpCamera != null && orbitCam != null && orbitCam.target != null)
         {
-            orbitCam.enabled = true;
-
             float returnDuration = 1.5f;
             float t = 0f;
             Vector3 fromPos = tpCamera.transform.position;
             Quaternion fromRot = tpCamera.transform.rotation;
 
-            orbitCam.enabled = false;
-
             while (t < returnDuration)
             {
+                if (orbitCam.target == null) break;
+
                 t += Time.deltaTime;
-                float progress = t / returnDuration;
+                float progress = Mathf.Clamp01(t / returnDuration);
                 progress = progress * progress * (3f - 2f * progress);
 
                 Vector3 orbitTarget = orbitCam.target.position + orbitCam.targetOffset;
@@ -157,26 +192,28 @@ public class EnemyCountKill : MonoBehaviour
                 Vector3 orbitPos = orbitTarget - orbitRot * Vector3.forward * orbitCam.distance;
 
                 tpCamera.transform.position = Vector3.Lerp(fromPos, orbitPos, progress);
-                tpCamera.transform.rotation = Quaternion.Slerp(fromRot, Quaternion.LookRotation(orbitTarget - tpCamera.transform.position), progress);
+                Vector3 lookDir = orbitTarget - tpCamera.transform.position;
+                if (lookDir.sqrMagnitude > 0.0001f)
+                    tpCamera.transform.rotation = Quaternion.Slerp(fromRot, Quaternion.LookRotation(lookDir), progress);
 
                 yield return null;
             }
 
             orbitCam.enabled = true;
         }
-
-        if (tpMove != null)
-            tpMove.inputBlocked = false;
-
-        float origSpeed = 0f;
-        float origSprint = 0f;
+        else if (orbitCam != null)
+        {
+            orbitCam.enabled = true;
+        }
 
         if (tpMove != null)
         {
-            origSpeed = tpMove.speed;
-            origSprint = tpMove.sprintSpeed;
-            tpMove.speed = origSpeed * slowMultiplier;
-            tpMove.sprintSpeed = origSprint * slowMultiplier;
+            tpMove.inputBlocked = false;
+            savedSpeed = tpMove.speed;
+            savedSprintSpeed = tpMove.sprintSpeed;
+            speedModified = true;
+            tpMove.speed = savedSpeed * slowMultiplier;
+            tpMove.sprintSpeed = savedSprintSpeed * slowMultiplier;
         }
 
         if (dialogueClip != null)
@@ -185,16 +222,7 @@ public class EnemyCountKill : MonoBehaviour
             yield return new WaitForSeconds(dialogueClip.length);
         }
 
-        if (tpMove != null)
-        {
-            tpMove.speed = origSpeed;
-            tpMove.sprintSpeed = origSprint;
-        }
-
-        if (transformationManager != null)
-            transformationManager.transformationBlocked = false;
-
-        GameStateManager.Instance?.PopState();
+        RestoreStateIfInterrupted();
 
         if (teleporterToActivate != null)
             teleporterToActivate.enabled = true;

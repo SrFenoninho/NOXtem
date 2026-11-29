@@ -19,15 +19,12 @@ public class Keys : MonoBehaviour, IInteractable
 
     public Text messageText;
 
-    [Header("Atualizar Objetivo (Opcional)")]
+    [Header("Update Objective (Optional)")]
     public bool updateObjectiveOnInteract = false;
     [TextArea] public string nextObjectiveText = "";
 
     [Header("Audio")]
     public AudioClip pickupSound;
-
-    [Header("Glow Settings")]
-    public bool enableGlow = true;
 
 
 
@@ -37,27 +34,7 @@ public class Keys : MonoBehaviour, IInteractable
     //  PRIVATE STATE
     // ---------------------------------------------
     private bool alreadyPickedUp = false;
-    private GlowEmitter keyGlow;
-
-
-
-
-
-    // ---------------------------------------------
-    //  UNITY
-    // ---------------------------------------------
-    void Start()
-    {
-        if (enableGlow)
-        {
-            keyGlow = GetComponent<GlowEmitter>();
-            if (keyGlow == null)
-            {
-                keyGlow = gameObject.AddComponent<GlowEmitter>();
-                keyGlow.glowColor = Color.white;
-            }
-        }
-    }
+    private string shownMessage;
 
 
 
@@ -66,6 +43,8 @@ public class Keys : MonoBehaviour, IInteractable
     // ---------------------------------------------
     //  PUBLIC METHODS
     // ---------------------------------------------
+    public bool IsPickedUp => alreadyPickedUp;
+
     public string GetInteractMessage()
     {
         return $"Press E to pick up {(string.IsNullOrEmpty(displayName) ? keyName : displayName)} key.";
@@ -76,52 +55,54 @@ public class Keys : MonoBehaviour, IInteractable
         if (alreadyPickedUp) return;
 
         if (pickupSound != null)
-        {
             AudioSource.PlayClipAtPoint(pickupSound, transform.position);
-        }
 
         string name = string.IsNullOrEmpty(displayName) ? keyName : displayName;
         InventoryItem item = new InventoryItem(keyName, name, "key", keyDescription);
         InventoryManager.Instance?.AddItem(item);
 
-        PlayerKeys playerKeys = player.GetComponent<PlayerKeys>();
-        if (playerKeys != null)
-            playerKeys.AddKey(keyName);
+        if (player != null)
+        {
+            PlayerKeys playerKeys = player.GetComponentInParent<PlayerKeys>();
+            if (playerKeys != null)
+                playerKeys.AddKey(keyName);
+        }
 
         alreadyPickedUp = true;
 
         if (messageText != null)
         {
-            messageText.text = $"You picked up: {name}.";
+            shownMessage = $"You picked up: {name}.";
+            messageText.text = shownMessage;
             Invoke(nameof(ClearMessage), 2f);
         }
 
         NotifyDoorsAboutKey(keyName);
 
         if (updateObjectiveOnInteract && !string.IsNullOrEmpty(nextObjectiveText))
-        {
             ObjectiveManager.Instance?.ShowObjective(nextObjectiveText);
-        }
 
-        GetComponent<Collider>().enabled = false;
+        foreach (Collider col in GetComponentsInChildren<Collider>())
+            col.enabled = false;
 
-        Renderer[] renderers = GetComponentsInChildren<Renderer>();
-        foreach (Renderer r in renderers)
-        {
+        foreach (Renderer r in GetComponentsInChildren<Renderer>())
             r.enabled = false;
-        }
-
-        if (keyGlow != null)
-            keyGlow.DisableGlow();
 
         RotateObject rotator = GetComponent<RotateObject>();
         if (rotator != null)
             rotator.StopEffects();
 
-        transform.position = new Vector3(transform.position.x, transform.position.y - 1000f, transform.position.z);
-
-        Destroy(gameObject, 2.1f);
+        if (messageText != null)
+        {
+            transform.position = new Vector3(transform.position.x, transform.position.y - 1000f, transform.position.z);
+            Destroy(gameObject, 2.1f);
+        }
+        else
+        {
+            Destroy(gameObject);
+        }
     }
+
 
 
 
@@ -129,21 +110,24 @@ public class Keys : MonoBehaviour, IInteractable
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
-    void NotifyDoorsAboutKey(string keyName)
+    void NotifyDoorsAboutKey(string pickedKeyName)
     {
         foreach (InteractiveDoor door in FindObjectsByType<InteractiveDoor>(FindObjectsSortMode.None))
-            door.OnKeyPickedUp(keyName);
+            door.OnKeyPickedUp(pickedKeyName);
 
         foreach (LockedDoor door in FindObjectsByType<LockedDoor>(FindObjectsSortMode.None))
-            door.OnKeyPickedUp(keyName);
+            door.OnKeyPickedUp(pickedKeyName);
 
         foreach (CardReaderInteraction reader in FindObjectsByType<CardReaderInteraction>(FindObjectsSortMode.None))
-            reader.OnKeyPickedUp(keyName);
+            reader.OnKeyPickedUp(pickedKeyName);
+
+        foreach (ElevatorDoors elevator in FindObjectsByType<ElevatorDoors>(FindObjectsSortMode.None))
+            elevator.OnKeyPickedUp(pickedKeyName);
     }
 
     void ClearMessage()
     {
-        if (messageText != null)
+        if (messageText != null && messageText.text == shownMessage)
             messageText.text = "";
     }
 }

@@ -10,10 +10,7 @@ public class DarknessManager : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    public static DarknessManager Instance { get; private set; }
-
     [Header("Darkness Settings")]
-
     public Color darknessColor = new Color(0.02f, 0.02f, 0.02f);
     public float ambientLight = 0f;
 
@@ -33,11 +30,14 @@ public class DarknessManager : MonoBehaviour
 
 
 
+
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
+    public static DarknessManager Instance { get; private set; }
+
     private bool powerRestored = false;
-    private bool inDarkZone = false;
+    private int darkZoneCount = 0;
 
     private float currentRadius;
     private float currentSoftness;
@@ -54,8 +54,18 @@ public class DarknessManager : MonoBehaviour
     // ---------------------------------------------
     void Awake()
     {
-        if (Instance == null) Instance = this;
-        else Destroy(gameObject);
+        if (Instance == null)
+        {
+            Instance = this;
+        }
+        else
+        {
+            enabled = false;
+            Destroy(gameObject);
+            return;
+        }
+
+        powerRestored = !startWithDarkness;
     }
 
     void Start()
@@ -73,7 +83,6 @@ public class DarknessManager : MonoBehaviour
             currentRadius = lightRadius;
             currentSoftness = lightSoftness;
             currentAmbient = lightAmbient;
-            powerRestored = true;
         }
 
         ApplyToShader();
@@ -81,7 +90,7 @@ public class DarknessManager : MonoBehaviour
 
     void Update()
     {
-        if (!powerRestored || inDarkZone)
+        if (!powerRestored || darkZoneCount > 0)
         {
             if (lighter != null)
             {
@@ -106,6 +115,41 @@ public class DarknessManager : MonoBehaviour
         ApplyToShader();
     }
 
+    void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public void OnPowerRestored()
+    {
+        powerRestored = true;
+
+        CeilingLight[] ceilingLights = Object.FindObjectsByType<CeilingLight>(FindObjectsSortMode.None);
+        foreach (CeilingLight light in ceilingLights)
+        {
+            if (light != null) light.TurnOn();
+        }
+    }
+
+    public void SetInDarkZone(bool state)
+    {
+        if (state) darkZoneCount++;
+        else darkZoneCount = Mathf.Max(0, darkZoneCount - 1);
+    }
+
+    public bool IsDark() => !powerRestored;
+
+    public bool IsInDarkZone() => darkZoneCount > 0;
+
+
 
 
 
@@ -118,44 +162,5 @@ public class DarknessManager : MonoBehaviour
         Shader.SetGlobalFloat("_DarknessRadius", currentRadius);
         Shader.SetGlobalFloat("_DarknessSoftness", currentSoftness);
         Shader.SetGlobalFloat("_AmbientLight", currentAmbient);
-    }
-
-
-
-
-    // ---------------------------------------------
-    //  PUBLIC METHODS
-    // ---------------------------------------------
-    public void OnPowerRestored()
-    {
-        powerRestored = true;
-
-        CeilingLight[] ceilingLights = Object.FindFirstObjectByType<CeilingLight>() != null 
-            ? Object.FindObjectsByType<CeilingLight>(FindObjectsSortMode.None) 
-            : new CeilingLight[0];
-
-        foreach (CeilingLight light in ceilingLights)
-        {
-            if (light != null) light.TurnOn();
-        }
-    }
-
-    public void SetInDarkZone(bool state)
-    {
-        inDarkZone = state;
-
-        if (!inDarkZone && powerRestored)
-        {
-        }
-    }
-
-    public bool IsDark()
-    {
-        return !powerRestored;
-    }
-
-    public bool IsInDarkZone()
-    {
-        return inDarkZone;
     }
 }

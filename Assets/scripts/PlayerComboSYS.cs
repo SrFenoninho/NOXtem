@@ -43,11 +43,16 @@ public class PlayerComboSYS : MonoBehaviour
     // ---------------------------------------------
     //  UNITY
     // ---------------------------------------------
+    void Awake()
+    {
+        if (comboText != null)
+            originalScale = comboText.transform.localScale;
+    }
+
     void Start()
     {
         if (comboText != null)
         {
-            originalScale = comboText.transform.localScale;
             comboText.text = "";
             comboText.enabled = false;
         }
@@ -72,6 +77,10 @@ public class PlayerComboSYS : MonoBehaviour
         lastHitTime = Time.time;
         UpdateComboUI();
     }
+
+    public int GetCurrentCombo() => currentCombo;
+    public void ForceReset() => ResetCombo();
+
 
 
 
@@ -101,27 +110,31 @@ public class PlayerComboSYS : MonoBehaviour
 
     IEnumerator PunchScale()
     {
+        float halfDuration = Mathf.Max(0.01f, punchDuration * 0.5f);
         float elapsed = 0f;
 
-        while (elapsed < punchDuration / 2f)
+        while (elapsed < halfDuration)
         {
+            if (comboText == null) yield break;
             elapsed += Time.deltaTime;
-            float t = elapsed / (punchDuration / 2f);
+            float t = elapsed / halfDuration;
             comboText.transform.localScale = Vector3.Lerp(originalScale, originalScale * punchScale, t);
             yield return null;
         }
 
         elapsed = 0f;
 
-        while (elapsed < punchDuration / 2f)
+        while (elapsed < halfDuration)
         {
+            if (comboText == null) yield break;
             elapsed += Time.deltaTime;
-            float t = elapsed / (punchDuration / 2f);
+            float t = elapsed / halfDuration;
             comboText.transform.localScale = Vector3.Lerp(originalScale * punchScale, originalScale, t);
             yield return null;
         }
 
-        comboText.transform.localScale = originalScale;
+        if (comboText != null)
+            comboText.transform.localScale = originalScale;
         punchCoroutine = null;
     }
 
@@ -142,7 +155,4 @@ public class PlayerComboSYS : MonoBehaviour
             comboText.enabled = false;
         }
     }
-
-    public int GetCurrentCombo() => currentCombo;
-    public void ForceReset() => ResetCombo();
 }

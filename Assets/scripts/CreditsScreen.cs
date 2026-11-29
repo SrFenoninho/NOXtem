@@ -12,12 +12,6 @@ public class CreditsScreen : MonoBehaviour
     //  INSPECTOR
     // ---------------------------------------------
     [Header("Design (Optional)")]
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
     [Tooltip("Background image (drag from project)")]
     [UnityEngine.Serialization.FormerlySerializedAs("imagemDeFundo")]
     public Texture backgroundImage;
@@ -43,10 +37,20 @@ public class CreditsScreen : MonoBehaviour
 
 
     // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private Button backButton;
+
+
+
+
+
+    // ---------------------------------------------
     //  UNITY
     // ---------------------------------------------
     void Start()
     {
+        Time.timeScale = 1f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
@@ -78,6 +82,8 @@ public class CreditsScreen : MonoBehaviour
         if (backgroundImage != null) bg.texture = backgroundImage;
         else bg.color = Color.black;
 
+        Color textColor = backgroundImage != null ? Color.black : Color.white;
+
         GameObject t1Obj = new GameObject("Texto_Ideia");
         t1Obj.transform.SetParent(canvasObj.transform, false);
         TextMeshProUGUI t1 = t1Obj.AddComponent<TextMeshProUGUI>();
@@ -85,7 +91,7 @@ public class CreditsScreen : MonoBehaviour
         if (topFont != null) t1.font = topFont;
         t1.alignment = TextAlignmentOptions.Center;
         t1.fontSize = 65;
-        t1.color = Color.black;
+        t1.color = textColor;
         t1.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
         t1.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
         t1.rectTransform.anchoredPosition = new Vector2(0, 200);
@@ -98,7 +104,7 @@ public class CreditsScreen : MonoBehaviour
         if (bottomFont != null) t2.font = bottomFont;
         t2.alignment = TextAlignmentOptions.Center;
         t2.fontSize = 50;
-        t2.color = Color.black;
+        t2.color = textColor;
         t2.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
         t2.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
         t2.rectTransform.anchoredPosition = new Vector2(0, -100);
@@ -108,8 +114,8 @@ public class CreditsScreen : MonoBehaviour
         btnObj.transform.SetParent(canvasObj.transform, false);
         Image btnBg = btnObj.AddComponent<Image>();
         btnBg.color = new Color(0.2f, 0.2f, 0.2f, 1f);
-        Button btn = btnObj.AddComponent<Button>();
-        btn.targetGraphic = btnBg;
+        backButton = btnObj.AddComponent<Button>();
+        backButton.targetGraphic = btnBg;
 
         btnBg.rectTransform.anchorMin = new Vector2(0.5f, 0f);
         btnBg.rectTransform.anchorMax = new Vector2(0.5f, 0f);
@@ -129,7 +135,7 @@ public class CreditsScreen : MonoBehaviour
         btnText.rectTransform.offsetMin = Vector2.zero;
         btnText.rectTransform.offsetMax = Vector2.zero;
 
-        btn.onClick.AddListener(OnBackButtonClicked);
+        backButton.onClick.AddListener(OnBackButtonClicked);
     }
 
 
@@ -141,6 +147,8 @@ public class CreditsScreen : MonoBehaviour
     // ---------------------------------------------
     private void OnBackButtonClicked()
     {
+        if (string.IsNullOrEmpty(returnScene)) return;
+        if (backButton != null) backButton.interactable = false;
         LoadingManager.Carregar(returnScene);
     }
 }

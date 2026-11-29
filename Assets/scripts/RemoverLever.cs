@@ -9,35 +9,33 @@ public class RemoverLever : MonoBehaviour, IInteractable
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("A��o Principal")]
+    [Header("Main Action")]
+    [Tooltip("Drag the scene object to destroy when the lever is pulled")]
+    public GameObject objectToRemove;
+
+    [Header("Lever Animation")]
+    public Transform leverArm;
+    public Vector3 activatedRotation = new Vector3(-60f, 0f, 0f);
+    public float animationSpeed = 5f;
+
+    [Header("Audio")]
+    public AudioClip leverSound;
+
+    [Header("UI & Objective")]
+    public string interactMessage = "Press E to pull lever";
+    public bool updateObjectiveOnInteract = false;
+    [TextArea] public string nextObjectiveText = "";
+
+
 
 
 
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
-    [Tooltip("Arrasta para aqui o objeto da hierarquia que queres apagar")]
-
-    public GameObject objectToRemove;
-
-    [Header("Anima��o da Alavanca")]
-    public Transform leverArm;
-
-    public Vector3 activatedRotation = new Vector3(-60f, 0f, 0f);
-    public float animationSpeed = 5f;
-
-    [Header("Audio")]
-    public AudioClip leverSound;
-    private AudioSource audioSource;
-
-    [Header("UI & Objetivo")]
-    public string interactMessage = "Press E to pull lever";
-    public bool updateObjectiveOnInteract = false;
-    [TextArea] public string nextObjectiveText = "";
-
     private bool isActivated = false;
+    private bool isAnimating = false;
     private Quaternion targetRotation;
-    private Quaternion defaultRotation;
 
 
 
@@ -48,25 +46,24 @@ public class RemoverLever : MonoBehaviour, IInteractable
     // ---------------------------------------------
     void Start()
     {
-        audioSource = GetComponent<AudioSource>();
-        if (audioSource == null && leverSound != null)
-            audioSource = gameObject.AddComponent<AudioSource>();
-
         if (leverArm != null)
-        {
-            defaultRotation = leverArm.localRotation;
-            targetRotation = defaultRotation;
-        }
+            targetRotation = leverArm.localRotation;
     }
 
     void Update()
     {
-        if (leverArm != null)
+        if (!isAnimating || leverArm == null) return;
+
+        leverArm.localRotation = Quaternion.Lerp(
+            leverArm.localRotation, targetRotation, Time.deltaTime * animationSpeed);
+
+        if (Quaternion.Angle(leverArm.localRotation, targetRotation) < 0.05f)
         {
-            leverArm.localRotation = Quaternion.Lerp(
-                leverArm.localRotation, targetRotation, Time.deltaTime * animationSpeed);
+            leverArm.localRotation = targetRotation;
+            isAnimating = false;
         }
     }
+
 
 
 
@@ -89,6 +86,7 @@ public class RemoverLever : MonoBehaviour, IInteractable
 
 
 
+
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
@@ -97,19 +95,18 @@ public class RemoverLever : MonoBehaviour, IInteractable
         isActivated = true;
 
         if (leverArm != null)
+        {
             targetRotation = Quaternion.Euler(activatedRotation);
+            isAnimating = true;
+        }
 
-        if (leverSound != null && audioSource != null)
-            audioSource.PlayOneShot(leverSound);
+        if (leverSound != null)
+            AudioSource.PlayClipAtPoint(leverSound, transform.position);
 
         if (objectToRemove != null)
-        {
             Destroy(objectToRemove);
-        }
 
         if (updateObjectiveOnInteract && !string.IsNullOrEmpty(nextObjectiveText))
-        {
             ObjectiveManager.Instance?.ShowObjective(nextObjectiveText);
-        }
     }
 }

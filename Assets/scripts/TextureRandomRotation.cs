@@ -10,8 +10,17 @@ public class TextureRandomRotation : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Offset Aleatorio")]
+    [Header("Random Offset")]
     public float offsetRange = 0.3f;
+
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private Mesh runtimeMesh;
 
 
 
@@ -23,24 +32,36 @@ public class TextureRandomRotation : MonoBehaviour
     void Start()
     {
         MeshFilter mf = GetComponent<MeshFilter>();
-        if (mf == null) return;
+        if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) return;
 
-        Mesh mesh = Instantiate(mf.mesh);
-        mf.mesh = mesh;
+        runtimeMesh = Instantiate(mf.sharedMesh);
+        mf.sharedMesh = runtimeMesh;
 
-        int[] tris = mesh.triangles;
-        Vector2[] uvs = mesh.uv;
+        int[] tris = runtimeMesh.triangles;
+        Vector2[] uvs = runtimeMesh.uv;
 
-        if (uvs.Length != mesh.vertexCount)
-            uvs = new Vector2[mesh.vertexCount];
+        if (uvs.Length != runtimeMesh.vertexCount)
+            uvs = new Vector2[runtimeMesh.vertexCount];
+
+        bool[] visited = new bool[runtimeMesh.vertexCount];
+        HashSet<int> verts = new HashSet<int>();
+        List<int> vertList = new List<int>(6);
 
         for (int i = 0; i < tris.Length; i += 6)
         {
             if (i + 5 >= tris.Length) break;
 
-            var verts = new HashSet<int>();
-            for (int t = 0; t < 6; t++) verts.Add(tris[i + t]);
-            var vertList = new List<int>(verts);
+            verts.Clear();
+            vertList.Clear();
+
+            for (int t = 0; t < 6; t++)
+            {
+                int idx = tris[i + t];
+                if (!visited[idx] && verts.Add(idx))
+                    vertList.Add(idx);
+            }
+
+            if (vertList.Count == 0) continue;
 
             float angle = Random.Range(0, 4) * 90f * Mathf.Deg2Rad;
             float cos = Mathf.Cos(angle);
@@ -50,15 +71,29 @@ public class TextureRandomRotation : MonoBehaviour
             float oy = Random.Range(-offsetRange, offsetRange);
 
             Vector2 center = Vector2.zero;
-            foreach (int v in vertList) center += uvs[v];
+            for (int k = 0; k < vertList.Count; k++)
+                center += uvs[vertList[k]];
             center /= vertList.Count;
 
-            foreach (int v in vertList)
+            for (int k = 0; k < vertList.Count; k++)
+            {
+                int v = vertList[k];
                 uvs[v] = RotateUV(uvs[v], center, cos, sin, ox, oy);
+                visited[v] = true;
+            }
         }
 
-        mesh.uv = uvs;
-        mesh.UploadMeshData(false);
+        runtimeMesh.uv = uvs;
+        runtimeMesh.UploadMeshData(false);
+    }
+
+    void OnDestroy()
+    {
+        if (runtimeMesh != null)
+        {
+            Destroy(runtimeMesh);
+            runtimeMesh = null;
+        }
     }
 
 

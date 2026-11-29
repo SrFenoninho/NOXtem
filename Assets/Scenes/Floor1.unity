@@ -3931,6 +3931,31 @@ MonoBehaviour:
   y: 0
   bgImage: {fileID: 0}
   shapeImage: {fileID: 0}
+--- !u!1 &174114207 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: fe63bd0859210a14e9f7267d9a8ca65c, type: 3}
+  m_PrefabInstance: {fileID: 2083124693}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &174114211
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 174114207}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0305ef8fbacd4465fa223bb2aa09b537, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  emissiveTexture: {fileID: 2800000, guid: bc881d4022832a19ba45986f968a4a09, type: 3}
+  tintColor: {r: 1, g: 1, b: 1, a: 1}
+  emissionIntensity: 2
+  applyToChildren: 1
+  enablePulse: 0
+  pulseSpeed: 3
+  pulseMinScale: 0
+  pulseMaxScale: 3
 --- !u!1 &175703980 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -1596431068223201123, guid: 79bd83acb323b564f8290949f66238b4, type: 3}
@@ -8397,7 +8422,6 @@ MonoBehaviour:
   updateObjectiveOnInteract: 0
   nextObjectiveText: 
   pickupSound: {fileID: 8300000, guid: 38e3aca495b42324382f774e68d558e3, type: 3}
-  enableGlow: 1
 --- !u!114 &366641455
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8575,37 +8599,37 @@ MonoBehaviour:
   inventoryMusicVolume: 0.5
   defaultSensitivity: 100
   defaultVolume: 1
-  corFundoEscuro: {r: 0, g: 0, b: 0, a: 0.88}
-  corJanela: {r: 0.08, g: 0.08, b: 0.08, a: 1}
-  corBarraTabs: {r: 0.05, g: 0.05, b: 0.05, a: 1}
-  corTabAtiva: {r: 0.2, g: 0.2, b: 0.2, a: 1}
-  corTabInativa: {r: 0.1, g: 0.1, b: 0.1, a: 1}
-  corZonaGrelha: {r: 0.06, g: 0.06, b: 0.06, a: 1}
-  corSlot: {r: 0.15, g: 0.15, b: 0.15, a: 1}
-  corImagemVazia: {r: 0.12, g: 0.12, b: 0.12, a: 1}
-  corBotaoSair: {r: 0.6, g: 0.1, b: 0.1, a: 1}
-  corBotaoVoltar: {r: 0.15, g: 0.15, b: 0.15, a: 1}
-  corBotaoQualidade: {r: 0.2, g: 0.2, b: 0.2, a: 1}
-  corSliderBg: {r: 0.3, g: 0.3, b: 0.3, a: 1}
-  corSliderFill: {r: 0.2, g: 0.6, b: 1, a: 1}
-  corTextoNormal: {r: 1, g: 1, b: 1, a: 1}
-  corTextoLabels: {r: 0.3, g: 1, b: 0.3, a: 1}
-  corTextoVazio: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  corItemChave: {r: 1, g: 0.85, b: 0.3, a: 1}
-  corItemNota: {r: 0.9, g: 0.9, b: 0.9, a: 1}
-  corItemFerramenta: {r: 0.5, g: 0.8, b: 1, a: 1}
-  corItemDesconhecido: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  janelaMargem: {x: 0.05, y: 0.05}
-  slotTamanho: 180
-  slotEspaco: 8
+  darkBg: {r: 0, g: 0, b: 0, a: 0.88}
+  windowBg: {r: 0.08, g: 0.08, b: 0.08, a: 1}
+  tabBarBg: {r: 0.05, g: 0.05, b: 0.05, a: 1}
+  tabActive: {r: 0.2, g: 0.2, b: 0.2, a: 1}
+  tabInactive: {r: 0.1, g: 0.1, b: 0.1, a: 1}
+  gridZoneBg: {r: 0.06, g: 0.06, b: 0.06, a: 1}
+  slotBg: {r: 0.15, g: 0.15, b: 0.15, a: 1}
+  emptyImageBg: {r: 0.12, g: 0.12, b: 0.12, a: 1}
+  quitButton: {r: 0.6, g: 0.1, b: 0.1, a: 1}
+  backButton: {r: 0.15, g: 0.15, b: 0.15, a: 1}
+  qualityButton: {r: 0.2, g: 0.2, b: 0.2, a: 1}
+  sliderBg: {r: 0.3, g: 0.3, b: 0.3, a: 1}
+  sliderFill: {r: 0.2, g: 0.6, b: 1, a: 1}
+  textNormal: {r: 1, g: 1, b: 1, a: 1}
+  textLabels: {r: 0.3, g: 1, b: 0.3, a: 1}
+  textEmpty: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  itemKey: {r: 1, g: 0.85, b: 0.3, a: 1}
+  itemNote: {r: 0.9, g: 0.9, b: 0.9, a: 1}
+  itemTool: {r: 0.5, g: 0.8, b: 1, a: 1}
+  itemUnknown: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  windowMargin: {x: 0.05, y: 0.05}
+  slotSize: 180
+  slotSpacing: 8
   slotsPorLinha: 5
-  fonteTabs: 34
-  fonteLabels: 34
-  fonteDef: 36
-  fonteBotoes: 34
-  fonteSlotsNome: 20
-  fonteVazio: 38
-  fonteSairTitulo: 30
+  fontSizeTabs: 34
+  fontSizeLabels: 34
+  fontSizeDefault: 36
+  fontSizeButtons: 34
+  fontSizeSlotName: 20
+  fontSizeEmpty: 38
+  fontSizeQuitTitle: 30
   customFont: {fileID: 11400000, guid: 17824eb0f17a99945b7befb8181ed5f4, type: 2}
 --- !u!64 &376459096
 MeshCollider:
@@ -19509,7 +19533,6 @@ MonoBehaviour:
   updateObjectiveOnInteract: 0
   nextObjectiveText: 
   pickupSound: {fileID: 0}
-  enableGlow: 1
 --- !u!114 &684670711
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -23864,11 +23887,10 @@ MonoBehaviour:
     duration: 3
     delayBefore: 0
   playerMovement: {fileID: 1951774458}
-  slowMultiplier: 0
+  slowMultiplier: 0.25
   lookDuration: 5
   triggerInDarkZone: 1
-  frozen: 1
-  enableGlow: 1
+  frozen: 0
 --- !u!4 &952515360
 Transform:
   m_ObjectHideFlags: 0
@@ -26619,7 +26641,6 @@ MonoBehaviour:
   updateObjectiveOnInteract: 0
   nextObjectiveText: 
   pickupSound: {fileID: 8300000, guid: 38e3aca495b42324382f774e68d558e3, type: 3}
-  enableGlow: 1
 --- !u!114 &1097144839
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -27448,7 +27469,6 @@ MonoBehaviour:
   slowMultiplier: 0.3
   lookDuration: 5
   triggerInDarkZone: 0
-  enableGlow: 1
 --- !u!65 &1130377080
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -30933,7 +30953,6 @@ MonoBehaviour:
   updateObjectiveOnInteract: 0
   nextObjectiveText: 
   pickupSound: {fileID: 8300000, guid: 38e3aca495b42324382f774e68d558e3, type: 3}
-  enableGlow: 1
 --- !u!114 &1256314831
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -31343,7 +31362,6 @@ MonoBehaviour:
   updateObjectiveOnInteract: 0
   nextObjectiveText: 
   pickupSound: {fileID: 8300000, guid: 38e3aca495b42324382f774e68d558e3, type: 3}
-  enableGlow: 1
 --- !u!114 &1283452180
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -35622,7 +35640,6 @@ MonoBehaviour:
   slowMultiplier: 0.5
   lookDuration: 8
   triggerInDarkZone: 1
-  enableGlow: 1
 --- !u!65 &1538273236
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -45191,7 +45208,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fe63bd0859210a14e9f7267d9a8ca65c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 174114211}
   m_SourcePrefab: {fileID: 100100000, guid: fe63bd0859210a14e9f7267d9a8ca65c, type: 3}
 --- !u!1 &2084022178
 GameObject:
@@ -45497,6 +45517,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   zoneID: DarkZone_1
   forceCrouch: 0
+  disableExternalLights: 1
 --- !u!54 &2086739015
 Rigidbody:
   m_ObjectHideFlags: 0

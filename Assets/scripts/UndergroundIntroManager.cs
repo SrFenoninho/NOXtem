@@ -1,7 +1,6 @@
 using System.Collections;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 public class UndergroundIntroManager : MonoBehaviour
 {
@@ -13,7 +12,6 @@ public class UndergroundIntroManager : MonoBehaviour
     //  INSPECTOR
     // ---------------------------------------------
     [Header("Player & Camera")]
-
     public FPMove playerMovement;
     public Transform playerCamera;
 
@@ -21,14 +19,6 @@ public class UndergroundIntroManager : MonoBehaviour
     public AudioClip firstAudio;
     public AudioClip secondAudio;
     public AudioClip punchAudio;
-
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
-    private AudioSource audioSource;
 
     [Header("Elevator Doors")]
     public Transform door1;
@@ -47,7 +37,16 @@ public class UndergroundIntroManager : MonoBehaviour
     public float shakeDuration = 4f;
     public float shakeMagnitude = 0.05f;
 
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private AudioSource audioSource;
     private bool waitingForPunch = false;
+    private bool cutsceneActive = false;
     private Vector3 cameraOriginalLocalPos;
 
     private Vector3 door1StartPos;
@@ -68,8 +67,19 @@ public class UndergroundIntroManager : MonoBehaviour
         if (playerCamera != null)
             cameraOriginalLocalPos = playerCamera.localPosition;
 
-        if (door1 != null) door1StartPos = door1.localPosition;
-        if (door2 != null) door2StartPos = door2.localPosition;
+        if (door1 != null)
+        {
+            door1StartPos = door1.localPosition;
+            Rigidbody rb1 = door1.GetComponent<Rigidbody>();
+            if (rb1 != null) rb1.isKinematic = true;
+        }
+
+        if (door2 != null)
+        {
+            door2StartPos = door2.localPosition;
+            Rigidbody rb2 = door2.GetComponent<Rigidbody>();
+            if (rb2 != null) rb2.isKinematic = true;
+        }
 
         if (messageText != null) messageText.text = "";
 
@@ -78,11 +88,23 @@ public class UndergroundIntroManager : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale == 0f) return;
+
         if (waitingForPunch && Input.GetMouseButtonDown(0))
-        {
             PerformPunch();
+    }
+
+    void OnDestroy()
+    {
+        if (cutsceneActive)
+        {
+            cutsceneActive = false;
+            if (playerCamera != null) playerCamera.localPosition = cameraOriginalLocalPos;
+            if (playerMovement != null) playerMovement.inputBlocked = false;
+            GameStateManager.Instance?.PopState(GameState.Cutscene);
         }
     }
+
 
 
 
@@ -92,6 +114,7 @@ public class UndergroundIntroManager : MonoBehaviour
     // ---------------------------------------------
     void StartCutscene()
     {
+        cutsceneActive = true;
         if (playerMovement != null) playerMovement.inputBlocked = true;
 
         GameStateManager.Instance?.PushState(GameState.Cutscene);
@@ -106,17 +129,22 @@ public class UndergroundIntroManager : MonoBehaviour
             audioSource.clip = firstAudio;
             audioSource.loop = false;
             audioSource.Play();
-        }
 
-        while (audioSource.isPlaying)
-        {
-            if (playerCamera != null)
+            while (audioSource.isPlaying)
             {
-                float x = Random.Range(-1f, 1f) * shakeMagnitude;
-                float y = Random.Range(-1f, 1f) * shakeMagnitude;
-                playerCamera.localPosition = new Vector3(cameraOriginalLocalPos.x + x, cameraOriginalLocalPos.y + y, cameraOriginalLocalPos.z);
+                ApplyCameraShake();
+                yield return null;
             }
-            yield return null;
+        }
+        else if (shakeDuration > 0f)
+        {
+            float elapsed = 0f;
+            while (elapsed < shakeDuration)
+            {
+                elapsed += Time.deltaTime;
+                ApplyCameraShake();
+                yield return null;
+            }
         }
 
         if (playerCamera != null)
@@ -130,48 +158,61 @@ public class UndergroundIntroManager : MonoBehaviour
             audioDuration = secondAudio.length;
         }
 
-        yield return StartCoroutine(OpenDoorsJammedRoutine());
+        yield return OpenDoorsJammedRoutine();
 
         if (audioDuration > openDuration)
-        {
             yield return new WaitForSeconds(audioDuration - openDuration);
-        }
 
         if (messageText != null)
-        {
             messageText.text = "Left Click to force the door open";
-        }
 
         waitingForPunch = true;
     }
 
+    void ApplyCameraShake()
+    {
+        if (playerCamera == null) return;
+        float x = Random.Range(-1f, 1f) * shakeMagnitude;
+        float y = Random.Range(-1f, 1f) * shakeMagnitude;
+        playerCamera.localPosition = new Vector3(
+            cameraOriginalLocalPos.x + x,
+            cameraOriginalLocalPos.y + y,
+            cameraOriginalLocalPos.z);
+    }
+
     IEnumerator OpenDoorsJammedRoutine()
     {
-        float elapsed = 0f;
-
         Vector3 moveDirNorm = doorMoveDirection.normalized;
         Vector3 door1TargetPos = door1StartPos + (moveDirNorm * jammedDistance);
-        Vector3 door2TargetPos = door2StartPos + (moveDirNorm * jammedDistance); 
+        Vector3 door2TargetPos = door2StartPos + (moveDirNorm * jammedDistance);
 
-        while (elapsed < openDuration)
+        if (openDuration > 0f)
         {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / openDuration);
-            float smoothStep = Mathf.SmoothStep(0f, 1f, t);
+            float elapsed = 0f;
+            while (elapsed < openDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / openDuration);
+                float smoothStep = Mathf.SmoothStep(0f, 1f, t);
 
-            if (door1 != null)
-                door1.localPosition = Vector3.Lerp(door1StartPos, door1TargetPos, smoothStep);
+                if (door1 != null)
+                    door1.localPosition = Vector3.Lerp(door1StartPos, door1TargetPos, smoothStep);
 
-            if (door2 != null)
-                door2.localPosition = Vector3.Lerp(door2StartPos, door2TargetPos, smoothStep);
+                if (door2 != null)
+                    door2.localPosition = Vector3.Lerp(door2StartPos, door2TargetPos, smoothStep);
 
-            yield return null;
+                yield return null;
+            }
         }
+
+        if (door1 != null) door1.localPosition = door1TargetPos;
+        if (door2 != null) door2.localPosition = door2TargetPos;
     }
 
     void PerformPunch()
     {
         waitingForPunch = false;
+        cutsceneActive = false;
 
         if (punchAudio != null)
             audioSource.PlayOneShot(punchAudio);
@@ -184,7 +225,7 @@ public class UndergroundIntroManager : MonoBehaviour
             Destroy(door1.gameObject, 15f);
 
         if (playerMovement != null) playerMovement.inputBlocked = false;
-        GameStateManager.Instance?.PopState();
+        GameStateManager.Instance?.PopState(GameState.Cutscene);
     }
 
     void BlowDoorAway(Transform doorTransform)

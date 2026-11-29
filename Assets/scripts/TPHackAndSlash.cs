@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class TPHackAndSlash : MonoBehaviour
 {
@@ -17,13 +16,22 @@ public class TPHackAndSlash : MonoBehaviour
 
 
     // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private bool triggered = false;
+
+
+
+
+
+    // ---------------------------------------------
     //  UNITY
     // ---------------------------------------------
     private void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("Player"))
-        {
-            LoadingManager.Carregar(sceneToLoad);
-        }
+        if (triggered || !other.CompareTag("Player") || string.IsNullOrEmpty(sceneToLoad)) return;
+
+        triggered = true;
+        LoadingManager.Carregar(sceneToLoad);
     }
 }

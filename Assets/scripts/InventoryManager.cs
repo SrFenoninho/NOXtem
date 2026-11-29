@@ -36,8 +36,6 @@ public class InventoryItem
 
 public class InventoryManager : MonoBehaviour
 {
-    public static InventoryManager Instance { get; private set; }
-
 
 
 
@@ -45,9 +43,11 @@ public class InventoryManager : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
-    private List<InventoryItem> items = new List<InventoryItem>();
+    public static InventoryManager Instance { get; private set; }
 
     public System.Action OnInventoryChanged;
+
+    private List<InventoryItem> items = new List<InventoryItem>();
 
 
 
@@ -61,13 +61,32 @@ public class InventoryManager : MonoBehaviour
         if (Instance == null)
         {
             Instance = this;
+            transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
         }
-        else Destroy(gameObject);
+        else
+        {
+            Destroy(gameObject);
+            return;
+        }
     }
 
+    void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
     public void AddItem(InventoryItem item)
     {
+        if (item == null || string.IsNullOrEmpty(item.itemID)) return;
         if (HasItem(item.itemID)) return;
         items.Add(item);
         OnInventoryChanged?.Invoke();
@@ -78,6 +97,12 @@ public class InventoryManager : MonoBehaviour
         int index = items.FindIndex(i => i.itemID == itemID);
         if (index < 0) return;
         items.RemoveAt(index);
+        OnInventoryChanged?.Invoke();
+    }
+
+    public void ClearInventory()
+    {
+        items.Clear();
         OnInventoryChanged?.Invoke();
     }
 

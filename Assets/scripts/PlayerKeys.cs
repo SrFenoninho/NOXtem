@@ -21,6 +21,7 @@ public class PlayerKeys : MonoBehaviour
     // ---------------------------------------------
     public void AddKey(string keyID)
     {
+        if (string.IsNullOrEmpty(keyID)) return;
         if (!keys.Contains(keyID))
             keys.Add(keyID);
     }

@@ -33,5 +33,9 @@ public class BossState_ReadyForCutscene : IBossState
         }
     }
 
-    public void ExitState(BossController boss) {}
+    public void ExitState(BossController boss)
+    {
+        if (boss != null && boss.health != null)
+            boss.health.isInvulnerable = false;
+    }
 }

@@ -25,7 +25,22 @@ public class PuzzleData
 public class FlowFreePuzzle : MonoBehaviour
 {
 
+
+
+
+    // ---------------------------------------------
+    //  INSPECTOR
+    // ---------------------------------------------
     public PuzzleData[] puzzles;
+
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private bool initialized = false;
 
 
 
@@ -36,8 +51,22 @@ public class FlowFreePuzzle : MonoBehaviour
     // ---------------------------------------------
     void Awake()
     {
-        CreatePuzzles();
+        EnsureInitialized();
     }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public PuzzleData GetRandomPuzzle()
+    {
+        EnsureInitialized();
+        return puzzles[Random.Range(0, puzzles.Length)];
+    }
+
 
 
 
@@ -45,6 +74,13 @@ public class FlowFreePuzzle : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
+    void EnsureInitialized()
+    {
+        if (initialized && puzzles != null && puzzles.Length > 0) return;
+        CreatePuzzles();
+        initialized = true;
+    }
+
     void CreatePuzzles()
     {
         puzzles = new PuzzleData[6];
@@ -97,19 +133,5 @@ public class FlowFreePuzzle : MonoBehaviour
         puzzles[5].pairs[3] = new ColorPair { color = orange,       start = new Vector2Int(4, 2), end = new Vector2Int(2, 4) };
         puzzles[5].pairs[4] = new ColorPair { color = Color.green,  start = new Vector2Int(3, 3), end = new Vector2Int(0, 4) };
         puzzles[5].solution = new string[] { "YYYYY", "BBBRR", "BRRRO", "BGGGO", "GGOOO" };
-    }
-
-
-
-
-
-    // ---------------------------------------------
-    //  PUBLIC METHODS
-    // ---------------------------------------------
-    public PuzzleData GetRandomPuzzle()
-    {
-        if (puzzles == null || puzzles.Length == 0)
-            CreatePuzzles();
-        return puzzles[Random.Range(0, puzzles.Length)];
     }
 }

@@ -18,22 +18,26 @@ public class TransformationManager : MonoBehaviour
     public Camera fpCamera;
     public Camera tpCamera;
 
-    [Header("Modelo TP - esconder em FP")]
+    [Header("TP Model - hide in FP")]
     public Renderer[] tpRenderers;
 
-    [Header("Scripts FP")]
+    [Header("FP Scripts")]
     public FPMove fpMove;
     public PlayerInteraction playerInteraction;
 
-    [Header("Scripts TP")]
+    [Header("TP Scripts")]
     public TPMove tpMove;
     public OrbitCam orbitCam;
     public PlayerCombat playerCombat;
     public CharacterController tpController;
 
-    [Header("Transformacao")]
+    [Header("Transformation")]
     public AudioClip transformSound;
     public float transformCooldown = 2f;
+
+    [Header("Input")]
+    public KeyCode transformKey = KeyCode.T;
+
 
 
 
@@ -43,9 +47,7 @@ public class TransformationManager : MonoBehaviour
     // ---------------------------------------------
     private float lastTransformTime = -999f;
     private AudioSource audioSource;
-
-    [Header("Input")]
-    public KeyCode transformKey = KeyCode.T;
+    private FPCombat fpCombat;
 
     [HideInInspector] public bool transformationBlocked = false;
 
@@ -67,9 +69,13 @@ public class TransformationManager : MonoBehaviour
         {
             PlayerHealth h = fpPlayer.GetComponent<PlayerHealth>();
             if (h != null) h.enabled = false;
+            fpCombat = fpPlayer.GetComponent<FPCombat>();
         }
 
-        audioSource = GetComponent<AudioSource>() ?? gameObject.AddComponent<AudioSource>();
+        audioSource = GetComponent<AudioSource>();
+        if (audioSource == null)
+            audioSource = gameObject.AddComponent<AudioSource>();
+
         ActivateTP();
     }
 
@@ -77,11 +83,11 @@ public class TransformationManager : MonoBehaviour
     {
         if (!isTPForm && fpPlayer != null && tpPlayer != null)
         {
-            if (tpController != null) tpController.enabled = false;
             tpPlayer.transform.position = fpPlayer.transform.position;
-            if (tpController != null) tpController.enabled = true;
+            tpPlayer.transform.rotation = Quaternion.Euler(0f, fpPlayer.transform.eulerAngles.y, 0f);
         }
 
+        if (Time.timeScale == 0f) return;
         if (GameStateManager.Instance != null &&
             !GameStateManager.Instance.CanOpenRadialMenu()) return;
 
@@ -90,12 +96,32 @@ public class TransformationManager : MonoBehaviour
             if (transformationBlocked) return;
             if (!CombatZone.InCombatZone) return;
             if (Time.time - lastTransformTime < transformCooldown) return;
+            if (fpPlayer == null || tpPlayer == null) return;
+
             lastTransformTime = Time.time;
-            if (transformSound != null) audioSource.PlayOneShot(transformSound);
+            if (transformSound != null && audioSource != null)
+                audioSource.PlayOneShot(transformSound);
+
             if (isTPForm) SwitchToFP();
             else SwitchToTP();
         }
     }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public void ForceTransformToTP()
+    {
+        if (isTPForm) return;
+        SwitchToTP();
+    }
+
+    public bool IsTPForm() => isTPForm;
+
 
 
 
@@ -105,30 +131,41 @@ public class TransformationManager : MonoBehaviour
     // ---------------------------------------------
     void SwitchToFP()
     {
-        CharacterController fpCC = fpPlayer != null ? fpPlayer.GetComponent<CharacterController>() : null;
+        if (fpPlayer == null || tpPlayer == null) return;
+
+        if (playerCombat != null)
+            playerCombat.CancelAttack();
+
+        CharacterController fpCC = fpPlayer.GetComponent<CharacterController>();
         if (fpCC != null) fpCC.enabled = false;
-        if (fpPlayer != null && tpPlayer != null)
-        {
-            fpPlayer.transform.position = tpPlayer.transform.position;
-            fpPlayer.transform.rotation = Quaternion.Euler(0f, tpPlayer.transform.eulerAngles.y, 0f);
-        }
+        fpPlayer.transform.position = tpPlayer.transform.position;
+        fpPlayer.transform.rotation = Quaternion.Euler(0f, tpPlayer.transform.eulerAngles.y, 0f);
         if (fpCC != null) fpCC.enabled = true;
 
         ActivateFP();
+
+        if (fpMove != null) fpMove.SyncCameraRotation();
     }
 
     void SwitchToTP()
     {
+        if (tpPlayer == null) return;
+
+        if (fpCombat != null)
+            fpCombat.CancelAttack();
+
         if (tpController != null) tpController.enabled = false;
-        if (fpPlayer != null && tpPlayer != null)
+        if (fpPlayer != null)
         {
             tpPlayer.transform.position = fpPlayer.transform.position;
             tpPlayer.transform.rotation = Quaternion.Euler(0f, fpPlayer.transform.eulerAngles.y, 0f);
         }
         if (tpController != null) tpController.enabled = true;
 
-        audioSource = GetComponent<AudioSource>() ?? gameObject.AddComponent<AudioSource>();
         ActivateTP();
+
+        if (orbitCam != null && tpPlayer != null)
+            orbitCam.SyncYaw(tpPlayer.transform.eulerAngles.y);
     }
 
     void ActivateFP()
@@ -148,8 +185,11 @@ public class TransformationManager : MonoBehaviour
 
         SetTPVisible(false);
 
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        if (GameStateManager.Instance == null || GameStateManager.Instance.Is(GameState.Gameplay))
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
     }
 
     void ActivateTP()
@@ -169,8 +209,11 @@ public class TransformationManager : MonoBehaviour
 
         SetTPVisible(true);
 
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        if (GameStateManager.Instance == null || GameStateManager.Instance.Is(GameState.Gameplay))
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
     }
 
     void SetTPVisible(bool visible)
@@ -179,19 +222,4 @@ public class TransformationManager : MonoBehaviour
         foreach (Renderer r in tpRenderers)
             if (r != null) r.enabled = visible;
     }
-
-
-
-
-
-    // ---------------------------------------------
-    //  PUBLIC METHODS
-    // ---------------------------------------------
-    public void ForceTransformToTP()
-    {
-        if (isTPForm) return;
-        SwitchToTP();
-    }
-
-    public bool IsTPForm() => isTPForm;
 }

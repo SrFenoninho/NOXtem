@@ -1,8 +1,10 @@
 using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
 
 public class SimpleWalkCutscene : MonoBehaviour
 {
+
 
 
 
@@ -10,19 +12,12 @@ public class SimpleWalkCutscene : MonoBehaviour
     //  INSPECTOR
     // ---------------------------------------------
     [Header("Auto Start")]
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
     [Tooltip("Enable to start the walk automatically when the scene opens")]
     [UnityEngine.Serialization.FormerlySerializedAs("iniciarLogoNoStart")]
     public bool startOnLoad = true;
 
     [Header("Main Objects")]
     [Tooltip("Drag your Player object here (the one with the CharacterController and FPMove)")]
-
     [UnityEngine.Serialization.FormerlySerializedAs("jogador")]
     public GameObject player;
 
@@ -32,6 +27,7 @@ public class SimpleWalkCutscene : MonoBehaviour
 
     [Header("Control Lock (Optional)")]
     [Tooltip("Drag other scripts here to disable them (e.g. Inventory). FPMove/TPMove are detected automatically")]
+    [UnityEngine.Serialization.FormerlySerializedAs("outrosScriptsParaDesligar")]
     public MonoBehaviour[] otherScriptsToDisable;
 
     [Header("Walk Settings")]
@@ -43,11 +39,18 @@ public class SimpleWalkCutscene : MonoBehaviour
     public float walkSpeed = 3f;
 
 
-    private bool hasPlayed = false;
-    private CharacterController controller;
 
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private bool hasPlayed = false;
+    private bool cutsceneActive = false;
+    private CharacterController controller;
     private MonoBehaviour fpMoveScript;
     private MonoBehaviour tpMoveScript;
+    private readonly List<MonoBehaviour> disabledScripts = new List<MonoBehaviour>();
 
 
 
@@ -67,9 +70,8 @@ public class SimpleWalkCutscene : MonoBehaviour
         if (player != null)
         {
             controller = player.GetComponent<CharacterController>();
-
-            fpMoveScript = player.GetComponent("FPMove") as MonoBehaviour;
-            tpMoveScript = player.GetComponent("TPMove") as MonoBehaviour;
+            fpMoveScript = player.GetComponent<FPMove>();
+            tpMoveScript = player.GetComponent<TPMove>();
         }
 
         if (objectToReveal != null)
@@ -79,12 +81,22 @@ public class SimpleWalkCutscene : MonoBehaviour
             StartCutscene();
     }
 
-
     private void OnTriggerEnter(Collider other)
     {
-        if (other.gameObject == player && !hasPlayed)
+        if (!hasPlayed && (other.gameObject == player || other.CompareTag("Player")))
             StartCutscene();
     }
+
+    private void OnDisable()
+    {
+        RestoreControls();
+    }
+
+    private void OnDestroy()
+    {
+        RestoreControls();
+    }
+
 
 
 
@@ -101,6 +113,7 @@ public class SimpleWalkCutscene : MonoBehaviour
 
 
 
+
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
@@ -110,12 +123,17 @@ public class SimpleWalkCutscene : MonoBehaviour
 
         if (player == null) yield break;
 
-        if (fpMoveScript != null) fpMoveScript.enabled = false;
-        if (tpMoveScript != null) tpMoveScript.enabled = false;
+        cutsceneActive = true;
+        GameStateManager.Instance?.PushState(GameState.Cutscene);
 
-        foreach (var script in otherScriptsToDisable)
+        disabledScripts.Clear();
+        DisableIfActive(fpMoveScript);
+        DisableIfActive(tpMoveScript);
+
+        if (otherScriptsToDisable != null)
         {
-            if (script != null) script.enabled = false;
+            foreach (var script in otherScriptsToDisable)
+                DisableIfActive(script);
         }
 
         Cursor.lockState = CursorLockMode.Locked;
@@ -129,19 +147,14 @@ public class SimpleWalkCutscene : MonoBehaviour
             if (controller != null && controller.enabled)
             {
                 Vector3 dir = Camera.main != null ? Camera.main.transform.forward : player.transform.forward;
-                dir.y = 0;
-                dir.Normalize();
+                dir.y = 0f;
+                if (dir.sqrMagnitude > 0.0001f) dir.Normalize();
 
                 Vector3 movement = dir * walkSpeed;
-
-                if (!controller.isGrounded)
-                    movement.y = -9.8f * 3f;
+                movement.y = controller.isGrounded ? -2f : -9.8f * 3f;
 
                 controller.Move(movement * Time.deltaTime);
             }
-
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
 
             yield return null;
         }
@@ -149,18 +162,36 @@ public class SimpleWalkCutscene : MonoBehaviour
         if (objectToReveal != null)
             objectToReveal.SetActive(true);
 
-        if (fpMoveScript != null) fpMoveScript.enabled = true;
-        if (tpMoveScript != null) tpMoveScript.enabled = true;
-
-        foreach (var script in otherScriptsToDisable)
-        {
-            if (script != null) script.enabled = true;
-        }
+        RestoreControls();
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
         Collider col = GetComponent<Collider>();
         if (col != null) col.enabled = false;
+    }
+
+    private void DisableIfActive(MonoBehaviour script)
+    {
+        if (script != null && script.enabled)
+        {
+            script.enabled = false;
+            disabledScripts.Add(script);
+        }
+    }
+
+    private void RestoreControls()
+    {
+        if (!cutsceneActive) return;
+
+        cutsceneActive = false;
+
+        foreach (var script in disabledScripts)
+        {
+            if (script != null) script.enabled = true;
+        }
+        disabledScripts.Clear();
+
+        GameStateManager.Instance?.PopState();
     }
 }

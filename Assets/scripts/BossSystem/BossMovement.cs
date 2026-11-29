@@ -13,8 +13,11 @@ public class BossMovement : MonoBehaviour
     public float runSpeed = 7f;
     public float chargeSpeed = 16f;
 
+    [UnityEngine.Serialization.FormerlySerializedAs("pontosTaticos")]
+    public System.Collections.Generic.List<Vector3> tacticalPoints = new System.Collections.Generic.List<Vector3>();
 
     public NavMeshAgent agent { get; private set; }
+
 
 
 
@@ -23,11 +26,38 @@ public class BossMovement : MonoBehaviour
     //  PRIVATE STATE
     // ---------------------------------------------
     private BossController boss;
-
-
-    [UnityEngine.Serialization.FormerlySerializedAs("pontosTaticos")]
-    public System.Collections.Generic.List<Vector3> tacticalPoints = new System.Collections.Generic.List<Vector3>();
     private bool manualRotationControl = true;
+
+    private Vector3 lastCheckedPosition;
+    private bool hasLastCheckedPosition = false;
+    private float stuckTimer = 0f;
+    private float sampleInterval = 0.2f;
+    private float sampleTimer = 0f;
+
+
+
+
+
+    // ---------------------------------------------
+    //  UNITY
+    // ---------------------------------------------
+    void Update()
+    {
+        if (agent != null && agent.enabled && agent.isOnNavMesh && !agent.isStopped && manualRotationControl)
+        {
+            if (agent.velocity.sqrMagnitude > 0.15f)
+            {
+                Vector3 moveDir = agent.velocity;
+                moveDir.y = 0f;
+                if (moveDir.sqrMagnitude > 0.0001f)
+                {
+                    Quaternion targetRot = Quaternion.LookRotation(moveDir.normalized);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 7.5f * Time.deltaTime);
+                }
+            }
+        }
+    }
+
 
 
 
@@ -59,33 +89,145 @@ public class BossMovement : MonoBehaviour
             }
         }
 
+        lastCheckedPosition = transform.position;
+        hasLastCheckedPosition = true;
         GenerateTacticalPoints();
     }
 
-
-
-
-
-    // ---------------------------------------------
-    //  UNITY
-    // ---------------------------------------------
-    void Update()
+    public void MoveTo(Vector3 targetPosition, float speed)
     {
-        if (agent != null && agent.enabled && !agent.isStopped && manualRotationControl)
+        if (agent == null || !agent.enabled || !agent.isOnNavMesh) return;
+        agent.isStopped = false;
+        agent.speed = speed;
+        agent.SetDestination(targetPosition);
+        UpdateAnimatorSpeed();
+    }
+
+    public void FleeFrom(Vector3 threatPosition, float speed, float distance)
+    {
+        if (agent == null || !agent.enabled || !agent.isOnNavMesh) return;
+
+        Vector3 dirAway = transform.position - threatPosition;
+        dirAway.y = 0f;
+        if (dirAway.sqrMagnitude > 0.0001f)
+            dirAway.Normalize();
+        else
+            dirAway = -transform.forward;
+
+        float[] angles = { 0f, 30f, -30f, 60f, -60f, 90f, -90f, 180f };
+        foreach (float angle in angles)
         {
-            if (agent.velocity.sqrMagnitude > 0.15f)
+            Vector3 testDir = Quaternion.Euler(0, angle, 0) * dirAway;
+            Vector3 targetPoint = transform.position + testDir * distance;
+
+            NavMeshHit hit;
+            if (agent.Raycast(targetPoint, out hit))
             {
-                Vector3 moveDir = agent.velocity.normalized;
-                moveDir.y = 0;
-                if (moveDir != Vector3.zero)
+                float distToWall = hit.distance;
+
+                if (distToWall > 3.5f)
                 {
-                    Quaternion targetRot = Quaternion.LookRotation(moveDir);
-                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 7.5f * Time.deltaTime);
+                    Vector3 safeTarget = hit.position - testDir * 1.7f;
+
+                    NavMeshHit sampleHit;
+                    if (NavMesh.SamplePosition(safeTarget, out sampleHit, 3f, NavMesh.AllAreas))
+                    {
+                        agent.isStopped = false;
+                        agent.speed = speed;
+                        agent.SetDestination(sampleHit.position);
+                        UpdateAnimatorSpeed();
+                        return;
+                    }
+                }
+                continue;
+            }
+            else
+            {
+                agent.isStopped = false;
+                agent.speed = speed;
+                agent.SetDestination(targetPoint);
+                UpdateAnimatorSpeed();
+                return;
+            }
+        }
+
+        StopMovement();
+    }
+
+    public bool IsStuck()
+    {
+        if (agent == null || !agent.enabled || !agent.isOnNavMesh || agent.isStopped || !agent.hasPath)
+        {
+            stuckTimer = 0f;
+            sampleTimer = 0f;
+            lastCheckedPosition = transform.position;
+            hasLastCheckedPosition = true;
+            return false;
+        }
+
+        if (!hasLastCheckedPosition)
+        {
+            lastCheckedPosition = transform.position;
+            hasLastCheckedPosition = true;
+        }
+
+        sampleTimer += Time.deltaTime;
+        if (sampleTimer >= sampleInterval)
+        {
+            sampleTimer = 0f;
+
+            float distanceMoved = Vector3.Distance(transform.position, lastCheckedPosition);
+            lastCheckedPosition = transform.position;
+
+            if (agent.desiredVelocity.magnitude > 0.8f && distanceMoved < 0.15f && agent.remainingDistance > 1.0f)
+            {
+                stuckTimer += sampleInterval;
+                if (stuckTimer >= 0.4f)
+                {
+                    stuckTimer = 0f;
+                    return true;
                 }
             }
-
-            AvoidWallsProactively();
+            else
+            {
+                stuckTimer = 0f;
+            }
         }
+        return false;
+    }
+
+    public void StopMovement()
+    {
+        if (agent != null && agent.enabled && agent.isOnNavMesh)
+        {
+            agent.isStopped = true;
+            agent.velocity = Vector3.zero;
+            if (agent.hasPath) agent.ResetPath();
+        }
+        if (boss != null && boss.anim != null) boss.anim.SetFloat("Speed", 0f);
+    }
+
+    public void SetRotationUpdate(bool state)
+    {
+        if (agent != null) agent.updateRotation = false;
+        manualRotationControl = state;
+    }
+
+    public void LookAt(Vector3 target)
+    {
+        Vector3 dir = target - transform.position;
+        dir.y = 0f;
+        if (dir.sqrMagnitude > 0.0001f)
+            transform.rotation = Quaternion.LookRotation(dir.normalized);
+    }
+
+    public void UpdateAnimatorSpeed()
+    {
+        if (boss == null || boss.anim == null) return;
+        if (agent != null && agent.enabled && agent.isOnNavMesh && !agent.isStopped)
+            boss.anim.SetFloat("Speed", agent.velocity.magnitude);
+        else
+            boss.anim.SetFloat("Speed", 0f);
     }
 
 
@@ -95,49 +237,6 @@ public class BossMovement : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
-    private void AvoidWallsProactively()
-    {
-        if (agent == null || !agent.enabled || !agent.isOnNavMesh || !agent.hasPath) return;
-
-        Vector3 moveDir = agent.velocity.normalized;
-        if (moveDir == Vector3.zero) moveDir = transform.forward;
-
-        int obstacleMask = ~LayerMask.GetMask("Player", "Ignore Raycast");
-
-        RaycastHit physHit;
-        Vector3 rayStart = transform.position + Vector3.up * 1.0f + moveDir * 0.8f;
-        float rayRange = 2.0f;
-
-        if (Physics.Raycast(rayStart, moveDir, out physHit, rayRange, obstacleMask))
-        {
-            if (physHit.collider.isTrigger)
-            {
-                Debug.DrawLine(rayStart, rayStart + moveDir * rayRange, Color.green);
-                return;
-            }
-
-            Debug.DrawLine(rayStart, physHit.point, Color.red);
-
-            Vector3 wallNormal = physHit.normal;
-            wallNormal.y = 0;
-
-            Debug.DrawRay(physHit.point, wallNormal * 2.0f, Color.blue);
-
-            Vector3 steeringAvoid = (moveDir + wallNormal * 1.6f).normalized;
-            Vector3 targetAvoidPoint = transform.position + steeringAvoid * 3.5f;
-
-            Debug.DrawLine(transform.position, targetAvoidPoint, Color.yellow);
-
-            NavMeshHit navHit;
-            if (NavMesh.SamplePosition(targetAvoidPoint, out navHit, 4f, NavMesh.AllAreas))
-                agent.SetDestination(navHit.position);
-        }
-        else
-        {
-            Debug.DrawLine(rayStart, rayStart + moveDir * rayRange, Color.green);
-        }
-    }
-
     // Samples random NavMesh positions within the combat zone, keeping only points that
     // are far enough from walls and from each other. Falls back to a looser sampling if
     // fewer than 15 valid points are found on the first pass.
@@ -276,133 +375,5 @@ public class BossMovement : MonoBehaviour
                 if (tacticalPoints.Count >= 50) break;
             }
         }
-    }
-
-    public void MoveTo(Vector3 targetPosition, float speed)
-    {
-        if (agent == null || !agent.enabled || !agent.isOnNavMesh) return;
-        agent.isStopped = false;
-        agent.speed = speed;
-        agent.SetDestination(targetPosition);
-        UpdateAnimatorSpeed();
-    }
-
-    public void FleeFrom(Vector3 threatPosition, float speed, float distance)
-    {
-        if (agent == null || !agent.enabled || !agent.isOnNavMesh) return;
-
-        Vector3 dirAway = (transform.position - threatPosition).normalized;
-        dirAway.y = 0;
-
-        float[] angles = { 0f, 30f, -30f, 60f, -60f, 90f, -90f, 180f };
-        foreach (float angle in angles)
-        {
-            Vector3 testDir = Quaternion.Euler(0, angle, 0) * dirAway;
-            Vector3 targetPoint = transform.position + testDir * distance;
-
-            NavMeshHit hit;
-            if (agent.Raycast(targetPoint, out hit))
-            {
-                float distToWall = hit.distance;
-
-                if (distToWall > 3.5f)
-                {
-                    Vector3 safeTarget = hit.position - testDir * 1.7f;
-
-                    NavMeshHit sampleHit;
-                    if (NavMesh.SamplePosition(safeTarget, out sampleHit, 3f, NavMesh.AllAreas))
-                    {
-                        agent.isStopped = false;
-                        agent.speed = speed;
-                        agent.SetDestination(sampleHit.position);
-                        UpdateAnimatorSpeed();
-                        return;
-                    }
-                }
-                continue; 
-            }
-            else
-            {
-                agent.isStopped = false;
-                agent.speed = speed;
-                agent.SetDestination(targetPoint);
-                UpdateAnimatorSpeed();
-                return;
-            }
-        }
-
-        StopMovement();
-    }
-
-    private Vector3 lastCheckedPosition;
-    private float stuckTimer = 0f;
-    private float sampleInterval = 0.2f;
-    private float sampleTimer = 0f;
-
-    public bool IsStuck()
-    {
-        if (agent == null || !agent.enabled || !agent.isOnNavMesh || agent.isStopped || !agent.hasPath)
-        {
-            stuckTimer = 0f;
-            sampleTimer = 0f;
-            return false;
-        }
-
-        sampleTimer += Time.deltaTime;
-        if (sampleTimer >= sampleInterval)
-        {
-            sampleTimer = 0f;
-
-            float distanceMoved = Vector3.Distance(transform.position, lastCheckedPosition);
-            lastCheckedPosition = transform.position;
-
-            if (agent.desiredVelocity.magnitude > 0.8f && distanceMoved < 0.15f && agent.remainingDistance > 1.0f)
-            {
-                stuckTimer += sampleInterval;
-                if (stuckTimer >= 0.4f)
-                {
-                    stuckTimer = 0f;
-                    return true;
-                }
-            }
-            else
-            {
-                stuckTimer = 0f;
-            }
-        }
-        return false;
-    }
-
-    public void StopMovement()
-    {
-        if (agent != null && agent.enabled && agent.isOnNavMesh) 
-        {
-            agent.isStopped = true;
-            agent.velocity = Vector3.zero;
-            if (agent.hasPath) agent.ResetPath(); 
-        }
-        if (boss.anim != null) boss.anim.SetFloat("Speed", 0f);
-    }
-
-    public void SetRotationUpdate(bool state)
-    {
-        if (agent != null) agent.updateRotation = state;
-        manualRotationControl = state;
-    }
-
-    public void LookAt(Vector3 target)
-    {
-        Vector3 dir = (target - transform.position).normalized;
-        dir.y = 0;
-        if(dir != Vector3.zero) transform.rotation = Quaternion.LookRotation(dir);
-    }
-
-    public void UpdateAnimatorSpeed()
-    {
-        if (boss.anim == null) return;
-        if (agent != null && agent.enabled && !agent.isStopped)
-            boss.anim.SetFloat("Speed", agent.velocity.magnitude);
-        else
-            boss.anim.SetFloat("Speed", 0f);
     }
 }

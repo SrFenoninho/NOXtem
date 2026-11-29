@@ -10,7 +10,7 @@ public class LighterText : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Definicoes")]
+    [Header("Settings")]
     public float fadeSpeed = 4f;
 
 
@@ -67,8 +67,9 @@ public class LighterText : MonoBehaviour
 
         bool isDark = DarknessManager.Instance.IsDark() || DarknessManager.Instance.IsInDarkZone();
         bool lighterIsOff = !lighter.IsLit();
+        bool inGameplay = GameStateManager.Instance == null || GameStateManager.Instance.Is(GameState.Gameplay);
 
-        bool showPrompt = isDark && lighterIsOff;
+        bool showPrompt = isDark && lighterIsOff && !lighter.inputBlocked && inGameplay;
 
         targetAlpha = showPrompt ? 1f : 0f;
 
@@ -101,7 +102,7 @@ public class LighterText : MonoBehaviour
         {
             textComponent.enabled = true;
             Color c = originalColor;
-            c.a = alpha;
+            c.a = originalColor.a * alpha;
             textComponent.color = c;
         }
     }

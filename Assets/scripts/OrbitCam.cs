@@ -57,11 +57,32 @@ public class OrbitCam : MonoBehaviour
         Cursor.visible = false;
     }
 
+    void OnEnable()
+    {
+        if (target != null)
+            yaw = target.eulerAngles.y;
+    }
+
     void LateUpdate()
     {
+        if (target == null) return;
+
         HandleInput();
         UpdateCameraPosition();
     }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public void SyncYaw(float newYaw)
+    {
+        yaw = newYaw;
+    }
+
 
 
 
@@ -71,6 +92,8 @@ public class OrbitCam : MonoBehaviour
     // ---------------------------------------------
     void HandleInput()
     {
+        if (Time.timeScale == 0f || Cursor.lockState != CursorLockMode.Locked) return;
+
         float mouseX = Input.GetAxis("Mouse X") * (sensitivity * 0.05f);
         yaw += mouseX;
     }
@@ -79,15 +102,16 @@ public class OrbitCam : MonoBehaviour
     {
         Vector3 targetPosition = target.position + targetOffset;
 
-        Quaternion rotation = Quaternion.Euler(pitch, yaw, 0);
+        Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
         Vector3 desiredPosition = targetPosition - rotation * Vector3.forward * distance;
 
         Vector3 direction = desiredPosition - targetPosition;
         RaycastHit hit;
 
-        if (Physics.SphereCast(targetPosition, collisionRadius, direction.normalized, out hit, distance, collisionMask))
+        if (Physics.SphereCast(targetPosition, collisionRadius, direction.normalized, out hit, distance, collisionMask, QueryTriggerInteraction.Ignore))
         {
-            transform.position = targetPosition + direction.normalized * (hit.distance - collisionRadius);
+            float safeDist = Mathf.Max(0.2f, hit.distance);
+            transform.position = targetPosition + direction.normalized * safeDist;
         }
         else
         {

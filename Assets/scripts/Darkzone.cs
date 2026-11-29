@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using UnityEngine;
 
+[RequireComponent(typeof(Collider))]
 public class DarkZone : MonoBehaviour
 {
 
@@ -11,8 +13,11 @@ public class DarkZone : MonoBehaviour
     // ---------------------------------------------
     public string zoneID = "DarkZone_1";
 
-    [Header("Agachamento")]
+    [Header("Crouching")]
     public bool forceCrouch = false;
+
+    [Header("Lighting")]
+    public bool disableExternalLights = true;
 
 
 
@@ -26,6 +31,7 @@ public class DarkZone : MonoBehaviour
     private Lighter lighter;
     private bool playerInZone = false;
     private FPMove fpMove;
+    private readonly List<Light> disabledExternalLights = new List<Light>();
 
 
 
@@ -38,12 +44,11 @@ public class DarkZone : MonoBehaviour
     {
         GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
         if (playerObj != null)
-        {
             player = playerObj.transform;
-        }
 
         zoneCollider = GetComponent<Collider>();
-        zoneCollider.isTrigger = true;
+        if (zoneCollider != null)
+            zoneCollider.isTrigger = true;
 
         lighter = Object.FindFirstObjectByType<Lighter>();
         fpMove = Object.FindFirstObjectByType<FPMove>();
@@ -53,37 +58,103 @@ public class DarkZone : MonoBehaviour
     {
         if (player == null || zoneCollider == null) return;
 
-        bool containsPlayer = zoneCollider.bounds.Contains(player.position);
+        Vector3 samplePoint = player.position + Vector3.up * 0.5f;
+        bool containsPlayer = (zoneCollider.ClosestPoint(samplePoint) - samplePoint).sqrMagnitude < 0.0001f;
 
         if (forceCrouch && playerInZone && fpMove != null && !fpMove.isCrouching)
-            fpMove.isCrouching = true;
+            fpMove.ForceCrouch();
 
         if (containsPlayer && !playerInZone)
         {
-            playerInZone = true;
-
-            if (DarknessManager.Instance != null)
-            {
-                DarknessManager.Instance.SetInDarkZone(true);
-                if (lighter != null)
-                    lighter.SetZoneValues(DarknessManager.Instance.darkRadius, DarknessManager.Instance.darkSoftness);
-            }
-
-            if (forceCrouch && fpMove != null && !fpMove.isCrouching)
-                fpMove.isCrouching = true;
+            EnterZone();
         }
         else if (!containsPlayer && playerInZone)
         {
-            playerInZone = false;
-
-            if (lighter != null)
-                lighter.ClearZoneValues();
-
-            if (DarknessManager.Instance != null)
-                DarknessManager.Instance.SetInDarkZone(false);
-
-            if (forceCrouch && fpMove != null)
-                fpMove.isCrouching = false;
+            ExitZone();
         }
+    }
+
+    void OnDisable()
+    {
+        ExitZone();
+    }
+
+    void OnDestroy()
+    {
+        ExitZone();
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE METHODS
+    // ---------------------------------------------
+    private void EnterZone()
+    {
+        playerInZone = true;
+
+        if (DarknessManager.Instance != null)
+        {
+            DarknessManager.Instance.SetInDarkZone(true);
+            if (lighter != null)
+                lighter.SetZoneValues(DarknessManager.Instance.darkRadius, DarknessManager.Instance.darkSoftness);
+        }
+
+        if (forceCrouch && fpMove != null && !fpMove.isCrouching)
+            fpMove.ForceCrouch();
+
+        if (disableExternalLights)
+            DisableExternalLights();
+    }
+
+    private void ExitZone()
+    {
+        if (!playerInZone) return;
+
+        playerInZone = false;
+
+        RestoreExternalLights();
+
+        if (DarknessManager.Instance != null)
+            DarknessManager.Instance.SetInDarkZone(false);
+
+        if (lighter != null && (DarknessManager.Instance == null || !DarknessManager.Instance.IsInDarkZone()))
+            lighter.ClearZoneValues();
+
+        if (forceCrouch && fpMove != null)
+            fpMove.TryStandUp();
+    }
+
+    private void DisableExternalLights()
+    {
+        disabledExternalLights.Clear();
+
+        Light[] sceneLights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+        foreach (Light l in sceneLights)
+        {
+            if (l == null || !l.enabled) continue;
+            if (lighter != null && l == lighter.lighterLight) continue;
+            if (player != null && l.transform.IsChildOf(player)) continue;
+            if (l.transform.IsChildOf(transform)) continue;
+
+            if (zoneCollider != null &&
+                (zoneCollider.ClosestPoint(l.transform.position) - l.transform.position).sqrMagnitude < 0.0001f)
+                continue;
+
+            l.enabled = false;
+            disabledExternalLights.Add(l);
+        }
+    }
+
+    private void RestoreExternalLights()
+    {
+        for (int i = 0; i < disabledExternalLights.Count; i++)
+        {
+            if (disabledExternalLights[i] != null)
+                disabledExternalLights[i].enabled = true;
+        }
+        disabledExternalLights.Clear();
     }
 }

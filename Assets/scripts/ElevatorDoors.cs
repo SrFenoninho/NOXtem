@@ -36,6 +36,10 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
     public AudioClip lockedSound;
     public AudioClip grantedSound;
 
+    [Header("Glow")]
+    public bool enableGlow = true;
+
+
 
 
 
@@ -43,10 +47,6 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
     //  PRIVATE STATE
     // ---------------------------------------------
     private AudioSource audioSource;
-
-    [Header("Glow")]
-    public bool enableGlow = true;
-
     private GlowEmitter glow;
     private bool isOpened = false;
     private Vector3 door1StartPos;
@@ -74,31 +74,14 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
 
 
 
-    // ---------------------------------------------
-    //  PRIVATE METHODS
-    // ---------------------------------------------
-    void InitializeGlow()
-    {
-        if (!enableGlow) return;
-
-        glow = GetComponent<GlowEmitter>();
-        if (glow == null)
-        {
-            glow = gameObject.AddComponent<GlowEmitter>();
-            glow.glowColor = Color.white;
-            glow.enableGlow = false;
-        }
-    }
-
-
-
-
 
     // ---------------------------------------------
     //  PUBLIC METHODS
     // ---------------------------------------------
     public void OnKeyPickedUp(string keyName)
     {
+        if (!isLocked || isOpened) return;
+
         if (keyName == this.requiredKeyName && enableGlow && glow != null)
             glow.EnableGlow();
     }
@@ -116,7 +99,9 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
 
         if (isLocked)
         {
-            PlayerKeys playerKeys = player.GetComponent<PlayerKeys>();
+            if (player == null) return;
+
+            PlayerKeys playerKeys = player.GetComponentInParent<PlayerKeys>();
             if (playerKeys != null && playerKeys.HasKey(requiredKeyName))
             {
                 isLocked = false;
@@ -127,6 +112,7 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
 
                 if (messageText != null)
                 {
+                    CancelInvoke(nameof(ClearMessage));
                     messageText.text = "Access Granted!";
                     Invoke(nameof(ClearMessage), 2f);
                 }
@@ -140,6 +126,7 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
 
                 if (messageText != null)
                 {
+                    CancelInvoke(nameof(ClearMessage));
                     messageText.text = $"You need a {requiredKeyName}";
                     Invoke(nameof(ClearMessage), 2f);
                 }
@@ -151,6 +138,28 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
         }
     }
 
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE METHODS
+    // ---------------------------------------------
+    void InitializeGlow()
+    {
+        if (!enableGlow) return;
+
+        glow = GetComponent<GlowEmitter>();
+        if (glow == null)
+        {
+            glow = gameObject.AddComponent<GlowEmitter>();
+            glow.glowColor = Color.white;
+        }
+
+        if (isLocked) glow.DisableGlow();
+        else glow.EnableGlow();
+    }
+
     void OpenDoors()
     {
         if (isOpened) return;
@@ -160,9 +169,7 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
             audioSource.PlayOneShot(openSound);
 
         if (updateObjectiveOnInteract && !string.IsNullOrEmpty(nextObjectiveText))
-        {
             ObjectiveManager.Instance?.ShowObjective(nextObjectiveText);
-        }
 
         StartCoroutine(AnimateDoorsRoutine());
     }
@@ -175,20 +182,22 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
         Vector3 door1TargetPos = door1StartPos + (moveDirNorm * door1Distance);
         Vector3 door2TargetPos = door2StartPos + (moveDirNorm * door2Distance);
 
-        while (elapsed < openDuration)
+        if (openDuration > 0f)
         {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / openDuration);
+            while (elapsed < openDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / openDuration);
+                float smoothStep = Mathf.SmoothStep(0f, 1f, t);
 
-            float smoothStep = Mathf.SmoothStep(0f, 1f, t);
+                if (door1 != null)
+                    door1.localPosition = Vector3.Lerp(door1StartPos, door1TargetPos, smoothStep);
 
-            if (door1 != null)
-                door1.localPosition = Vector3.Lerp(door1StartPos, door1TargetPos, smoothStep);
+                if (door2 != null)
+                    door2.localPosition = Vector3.Lerp(door2StartPos, door2TargetPos, smoothStep);
 
-            if (door2 != null)
-                door2.localPosition = Vector3.Lerp(door2StartPos, door2TargetPos, smoothStep);
-
-            yield return null;
+                yield return null;
+            }
         }
 
         if (door1 != null) door1.localPosition = door1TargetPos;

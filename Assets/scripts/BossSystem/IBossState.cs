@@ -6,7 +6,7 @@ public interface IBossState
 
 
     // ---------------------------------------------
-    //  PRIVATE METHODS
+    //  PUBLIC METHODS
     // ---------------------------------------------
     void EnterState(BossController boss);
     void UpdateState(BossController boss);

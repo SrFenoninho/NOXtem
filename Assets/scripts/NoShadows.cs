@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// NoShadows — Disables shadow casting and/or receiving on any object (including children).
+/// NoShadows - Disables shadow casting and/or receiving on any object (including children).
 /// Add this script to any object in the Inspector to remove its shadows.
 /// </summary>
 public class NoShadows : MonoBehaviour
@@ -23,16 +23,6 @@ public class NoShadows : MonoBehaviour
     // ---------------------------------------------
     //  UNITY
     // ---------------------------------------------
-    private void Awake()
-    {
-        ApplyShadowSettings();
-    }
-
-    private void Start()
-    {
-        ApplyShadowSettings();
-    }
-
     private void OnEnable()
     {
         ApplyShadowSettings();
@@ -70,14 +60,7 @@ public class NoShadows : MonoBehaviour
     {
         if (r == null) return;
 
-        if (disableCastShadows)
-        {
-            r.shadowCastingMode = ShadowCastingMode.Off;
-        }
-
-        if (disableReceiveShadows)
-        {
-            r.receiveShadows = false;
-        }
+        r.shadowCastingMode = disableCastShadows ? ShadowCastingMode.Off : ShadowCastingMode.On;
+        r.receiveShadows = !disableReceiveShadows;
     }
 }

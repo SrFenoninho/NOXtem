@@ -20,18 +20,11 @@ public class GameStateManager : MonoBehaviour
 
 
     // ---------------------------------------------
-    //  INSPECTOR
+    //  PRIVATE STATE
     // ---------------------------------------------
     public static GameStateManager Instance { get; private set; }
 
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
     private Stack<GameState> stateStack = new Stack<GameState>();
-
 
     public GameState CurrentState => stateStack.Count > 0 ? stateStack.Peek() : GameState.Gameplay;
 
@@ -44,11 +37,25 @@ public class GameStateManager : MonoBehaviour
     // ---------------------------------------------
     void Awake()
     {
-        if (Instance == null) Instance = this;
-        else Destroy(gameObject);
+        if (Instance == null)
+        {
+            Instance = this;
+        }
+        else
+        {
+            Destroy(gameObject);
+            return;
+        }
 
         stateStack.Push(GameState.Gameplay);
     }
+
+    void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+    }
+
 
 
 
@@ -64,9 +71,13 @@ public class GameStateManager : MonoBehaviour
     public void PopState()
     {
         if (stateStack.Count > 1)
-        {
-            GameState removed = stateStack.Pop();
-        }
+            stateStack.Pop();
+    }
+
+    public void PopState(GameState expectedState)
+    {
+        if (stateStack.Count > 1 && stateStack.Peek() == expectedState)
+            stateStack.Pop();
     }
 
     public bool Is(GameState state) => CurrentState == state;

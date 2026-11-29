@@ -18,7 +18,7 @@ public class CardReaderInteraction : MonoBehaviour, IInteractable
     [Header("UI")]
     public Text messageText;
 
-    [Header("Atualizar Objetivo (Opcional)")]
+    [Header("Update Objective (Optional)")]
     public bool updateObjectiveOnInteract = false;
     [TextArea] public string nextObjectiveText = "";
 
@@ -50,32 +50,15 @@ public class CardReaderInteraction : MonoBehaviour, IInteractable
 
 
 
-    // ---------------------------------------------
-    //  PRIVATE METHODS
-    // ---------------------------------------------
-    void InitializeGlow()
-    {
-        if (!enableGlow) return;
-
-        readerGlow = GetComponent<GlowEmitter>();
-        if (readerGlow == null)
-        {
-            readerGlow = gameObject.AddComponent<GlowEmitter>();
-            readerGlow.glowColor = Color.white;
-            readerGlow.enableGlow = false;
-        }
-    }
-
-
-
-
 
     // ---------------------------------------------
     //  PUBLIC METHODS
     // ---------------------------------------------
-    public void OnKeyPickedUp(string keyName)
+    public void OnKeyPickedUp(string pickedKeyName)
     {
-        if (keyName == this.keyName && enableGlow && readerGlow != null)
+        if (isUnlocked) return;
+
+        if (pickedKeyName == this.keyName && enableGlow && readerGlow != null)
             readerGlow.EnableGlow();
     }
 
@@ -86,9 +69,9 @@ public class CardReaderInteraction : MonoBehaviour, IInteractable
 
     public void Interact(GameObject player)
     {
-        if (isUnlocked) return;
+        if (isUnlocked || player == null) return;
 
-        PlayerKeys playerKeys = player.GetComponent<PlayerKeys>();
+        PlayerKeys playerKeys = player.GetComponentInParent<PlayerKeys>();
         if (playerKeys == null) return;
 
         if (playerKeys.HasKey(keyName))
@@ -97,12 +80,11 @@ public class CardReaderInteraction : MonoBehaviour, IInteractable
             isUnlocked = true;
 
             if (readerGlow != null && enableGlow)
-            {
                 readerGlow.DisableGlow();
-            }
 
             if (messageText != null)
             {
+                CancelInvoke(nameof(ClearMessage));
                 messageText.text = "Access Granted!";
                 Invoke(nameof(ClearMessage), 2f);
             }
@@ -115,21 +97,37 @@ public class CardReaderInteraction : MonoBehaviour, IInteractable
         {
             if (messageText != null)
             {
+                CancelInvoke(nameof(ClearMessage));
                 messageText.text = $"You need a {keyName}";
                 Invoke(nameof(ClearMessage), 2f);
             }
         }
     }
 
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE METHODS
+    // ---------------------------------------------
+    void InitializeGlow()
+    {
+        if (!enableGlow) return;
+
+        readerGlow = GetComponent<GlowEmitter>();
+        if (readerGlow == null)
+        {
+            readerGlow = gameObject.AddComponent<GlowEmitter>();
+            readerGlow.glowColor = Color.white;
+        }
+        readerGlow.DisableGlow();
+    }
+
     void UnlockDoor()
     {
         if (doorToUnlock != null)
-        {
             doorToUnlock.Unlock();
-        }
-        else
-        {
-        }
     }
 
     void ClearMessage()

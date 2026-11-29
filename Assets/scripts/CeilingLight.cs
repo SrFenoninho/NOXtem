@@ -32,6 +32,8 @@ public class CeilingLight : MonoBehaviour
     private Light lampLight;
     private MeshRenderer meshRenderer;
     private MaterialPropertyBlock propBlock;
+    private Coroutine flickerCoroutine;
+    private bool isPowered = false;
 
     private static readonly int EmissionColorProperty = Shader.PropertyToID("_EmissionColor");
 
@@ -44,14 +46,16 @@ public class CeilingLight : MonoBehaviour
     // ---------------------------------------------
     void Awake()
     {
-        lampLight = GetComponent<Light>() ?? GetComponentInChildren<Light>();
-        meshRenderer = GetComponent<MeshRenderer>() ?? GetComponentInChildren<MeshRenderer>();
+        lampLight = GetComponent<Light>();
+        if (lampLight == null) lampLight = GetComponentInChildren<Light>();
+
+        meshRenderer = GetComponent<MeshRenderer>();
+        if (meshRenderer == null) meshRenderer = GetComponentInChildren<MeshRenderer>();
+
         propBlock = new MaterialPropertyBlock();
 
         if (addPSXFlare && lampLight != null && lampLight.GetComponent<PSXLightFlare>() == null)
-        {
             lampLight.gameObject.AddComponent<PSXLightFlare>();
-        }
     }
 
     void Start()
@@ -60,24 +64,14 @@ public class CeilingLight : MonoBehaviour
         {
             lampLight.color = lightColor;
             lampLight.range = targetRange;
-            lampLight.renderMode = LightRenderMode.ForcePixel;
-        }
-
-        if (Camera.main != null)
-        {
-            Camera.main.clearFlags = CameraClearFlags.SolidColor;
-            Camera.main.backgroundColor = Color.black;
         }
 
         if (startPowered || (DarknessManager.Instance != null && !DarknessManager.Instance.IsDark()))
-        {
             TurnOnImmediate();
-        }
         else
-        {
             TurnOffImmediate();
-        }
     }
+
 
 
 
@@ -87,20 +81,24 @@ public class CeilingLight : MonoBehaviour
     // ---------------------------------------------
     public void TurnOn()
     {
+        if (isPowered) return;
+        isPowered = true;
+
+        StopFlicker();
+
         if (flickerOnPowerUp)
-        {
-            StartCoroutine(FlickerRoutine());
-        }
+            flickerCoroutine = StartCoroutine(FlickerRoutine());
         else
-        {
             TurnOnImmediate();
-        }
     }
 
     public void TurnOff()
     {
+        isPowered = false;
+        StopFlicker();
         TurnOffImmediate();
     }
+
 
 
 
@@ -108,14 +106,23 @@ public class CeilingLight : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
+    void StopFlicker()
+    {
+        if (flickerCoroutine != null)
+        {
+            StopCoroutine(flickerCoroutine);
+            flickerCoroutine = null;
+        }
+    }
+
     void TurnOnImmediate()
     {
+        isPowered = true;
         if (lampLight != null)
         {
             lampLight.enabled = true;
             lampLight.intensity = targetIntensity;
             lampLight.range = targetRange;
-            lampLight.renderMode = LightRenderMode.ForcePixel;
         }
 
         SetMaterialEmission(true);
@@ -123,6 +130,7 @@ public class CeilingLight : MonoBehaviour
 
     void TurnOffImmediate()
     {
+        isPowered = false;
         if (lampLight != null)
         {
             lampLight.enabled = false;
@@ -134,15 +142,17 @@ public class CeilingLight : MonoBehaviour
 
     IEnumerator FlickerRoutine()
     {
-        if (lampLight == null) yield break;
+        if (lampLight == null)
+        {
+            flickerCoroutine = null;
+            yield break;
+        }
 
         lampLight.enabled = true;
         AudioSource audio = GetComponent<AudioSource>();
 
         if (audio != null && powerUpFlickerSound != null)
-        {
             audio.PlayOneShot(powerUpFlickerSound);
-        }
 
         for (int i = 0; i < 3; i++)
         {
@@ -155,6 +165,7 @@ public class CeilingLight : MonoBehaviour
             yield return new WaitForSeconds(Random.Range(0.05f, 0.15f));
         }
 
+        flickerCoroutine = null;
         TurnOnImmediate();
     }
 
@@ -164,13 +175,10 @@ public class CeilingLight : MonoBehaviour
         {
             meshRenderer.GetPropertyBlock(propBlock);
             if (active)
-            {
-                propBlock.SetColor(EmissionColorProperty, lightColor * 2f);
-            }
+                propBlock.SetColor(EmissionColorProperty, new Color(lightColor.r * 2f, lightColor.g * 2f, lightColor.b * 2f, 1f));
             else
-            {
                 propBlock.SetColor(EmissionColorProperty, Color.black);
-            }
+
             meshRenderer.SetPropertyBlock(propBlock);
         }
     }

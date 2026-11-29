@@ -14,19 +14,18 @@ public class FPCombat : MonoBehaviour
     public float lightAttackDuration = 0.3f;
     public float attackCooldown = 0.2f;
 
-    [Header("Knockback e Stun")]
+    [Header("Knockback and Stun")]
     public float lightKnockback = 5f;
     public float lightStunDuration = 0.5f;
 
-    [Header("Impulso")]
+    [Header("Impulse")]
     public float lightImpulseForce = 3f;
 
     [Header("Hitbox")]
-
     public Hitbox attackHitbox;
     public string enemyTag = "Enemy";
 
-    [Header("Defesa")]
+    [Header("Defense")]
     public HitboxDefense defenseHitbox;
     public Camera fpCamera;
 
@@ -57,6 +56,13 @@ public class FPCombat : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale == 0f) return;
+        if (GameStateManager.Instance != null && !GameStateManager.Instance.Is(GameState.Gameplay))
+        {
+            EndDefenseIfActive();
+            return;
+        }
+
         HandleDefense();
 
         if (isDefending) return;
@@ -66,12 +72,48 @@ public class FPCombat : MonoBehaviour
             LightAttack();
     }
 
+    void OnDisable()
+    {
+        CancelAttack();
+        EndDefenseIfActive();
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public void CancelAttack()
+    {
+        CancelInvoke(nameof(EndHitWindow));
+        CancelInvoke(nameof(EndAttack));
+        EndHitWindow();
+        canAttack = true;
+    }
+
+    public void OnHitLanded()
+    {
+        if (comboSystem != null)
+            comboSystem.RegisterHit();
+    }
+
+
 
 
 
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
+    void EndDefenseIfActive()
+    {
+        if (!isDefending) return;
+        isDefending = false;
+        if (fpMove != null) fpMove.inputBlocked = false;
+        if (defenseHitbox != null) defenseHitbox.DeactivateDefense();
+    }
+
     void HandleDefense()
     {
         bool wasDefending = isDefending;
@@ -104,36 +146,17 @@ public class FPCombat : MonoBehaviour
     {
         canAttack = false;
 
-        if (fpMove != null)
-        {
-        }
+        if (attackHitbox != null)
+            attackHitbox.EnableHitbox(lightDamage, enemyTag, null, lightKnockback, lightStunDuration);
 
-        attackHitbox.EnableHitbox(lightDamage, enemyTag, null, lightKnockback, lightStunDuration);
         Invoke(nameof(EndHitWindow), lightAttackDuration);
         Invoke(nameof(EndAttack), lightAttackDuration + attackCooldown);
     }
 
-    void EndHitWindow() => attackHitbox.DisableHitbox();
+    void EndHitWindow()
+    {
+        if (attackHitbox != null) attackHitbox.DisableHitbox();
+    }
+
     void EndAttack() => canAttack = true;
-
-
-
-
-
-    // ---------------------------------------------
-    //  PUBLIC METHODS
-    // ---------------------------------------------
-    public void CancelAttack()
-    {
-        CancelInvoke(nameof(EndHitWindow));
-        CancelInvoke(nameof(EndAttack));
-        EndHitWindow();
-        canAttack = true;
-    }
-
-    public void OnHitLanded()
-    {
-        if (comboSystem != null)
-            comboSystem.RegisterHit();
-    }
 }

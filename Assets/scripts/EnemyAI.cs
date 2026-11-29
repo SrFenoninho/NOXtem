@@ -1,23 +1,8 @@
 using UnityEngine;
 
+[RequireComponent(typeof(CharacterController))]
 public class EnemyAI : MonoBehaviour
 {
-
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
-    private enum Phase
-    {
-        Spawning,
-        OrbitFar,
-        ApproachClose,
-        ReadyToAttack,
-        Attacking,
-        Reposition,
-    }
 
 
 
@@ -26,7 +11,6 @@ public class EnemyAI : MonoBehaviour
     //  INSPECTOR
     // ---------------------------------------------
     [Header("Animation")]
-
     public Animator animator;
     public string spawnTrigger = "Spawn";
     public string moveXFloat = "MoveX";
@@ -46,8 +30,6 @@ public class EnemyAI : MonoBehaviour
     public float farOrbitRadius = 8f;
     public float closeOrbitRadius = 4.5f;
     public float orbitSpeed = 60f;
-
-    private float orbitAngle;
 
     [Header("Approach")]
     public float approachChancePerSecond = 0.25f;
@@ -90,9 +72,28 @@ public class EnemyAI : MonoBehaviour
     public System.Action OnDeath;
     public bool isOriginal = false;
 
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private enum Phase
+    {
+        Spawning,
+        OrbitFar,
+        ApproachClose,
+        ReadyToAttack,
+        Attacking,
+        Reposition,
+    }
+
+    private float orbitAngle;
     private Phase currentPhase = Phase.OrbitFar;
 
     private float currentHealth;
+    private bool isDead = false;
     private Transform player;
     private PlayerHealth playerHealth;
     private float nextAttack = 0f;
@@ -109,9 +110,6 @@ public class EnemyAI : MonoBehaviour
     private Vector3 moveDir;
     private float currentSpeed;
 
-    private Vector3 previousPosition;
-    private float stuckCount = 0f;
-
     private Transform modelTransform;
     private Vector3 modelOriginalLocalPosition;
 
@@ -119,6 +117,7 @@ public class EnemyAI : MonoBehaviour
     private int knockbackLayer;
 
     private float phaseTimer = 0f;
+    private float hitLandedTime = 0f;
     private float approachCheckTimer = 0f;
     private Vector3 repositionDir;
     private bool hitLanded = false;
@@ -130,13 +129,11 @@ public class EnemyAI : MonoBehaviour
     // ---------------------------------------------
     //  UNITY
     // ---------------------------------------------
-    void Awake()
-    {
-        EnemyCombatManager.Register(this);
-    }
-
     void Start()
     {
+        if (!isOriginal)
+            EnemyCombatManager.Register(this);
+
         currentHealth = maxHealth;
 
         if (animator == null)
@@ -154,7 +151,6 @@ public class EnemyAI : MonoBehaviour
 
         controller = GetComponent<CharacterController>();
         currentSpeed = Random.Range(speed * 0.8f, speed * 1.2f);
-        previousPosition = transform.position;
 
         normalLayer = gameObject.layer;
         knockbackLayer = LayerMask.NameToLayer("EnemyKnockback");
@@ -165,7 +161,7 @@ public class EnemyAI : MonoBehaviour
         orbitAngle = Random.Range(0f, 360f);
 
         SetPhase(Phase.Spawning);
-        if (animator != null)
+        if (animator != null && !string.IsNullOrEmpty(spawnTrigger))
             animator.SetTrigger(spawnTrigger);
     }
 
@@ -176,7 +172,7 @@ public class EnemyAI : MonoBehaviour
 
     void Update()
     {
-        if (isOriginal || player == null) return;
+        if (isOriginal || isDead || player == null) return;
 
         if (isStunned)
         {
@@ -189,11 +185,79 @@ public class EnemyAI : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (isOriginal || player == null) return;
+        if (isOriginal || isDead || player == null) return;
+        if (controller == null || !controller.enabled) return;
         if (isStunned) return;
 
         HandleMovement();
     }
+
+    void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(transform.position, detectionRadius);
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(transform.position, attackRange);
+
+        if (player != null)
+        {
+            Gizmos.color = new Color(1f, 0.5f, 0f, 0.3f);
+            Gizmos.DrawWireSphere(player.position, farOrbitRadius);
+            Gizmos.color = new Color(1f, 0f, 0f, 0.3f);
+            Gizmos.DrawWireSphere(player.position, closeOrbitRadius);
+        }
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public void TakeDamage(float damage, float knockback = 0f, float stunDuration = 0f)
+    {
+        if (isOriginal || isDead) return;
+
+        currentHealth -= damage;
+
+        if (player != null)
+        {
+            if (isStunned)
+            {
+                isStunned = false;
+                if (modelTransform != null)
+                    modelTransform.localPosition = modelOriginalLocalPosition;
+            }
+
+            if (knockbackLayer != -1)
+                gameObject.layer = knockbackLayer;
+
+            knockbackDirection = transform.position - player.position;
+            knockbackDirection.y = 0f;
+            if (knockbackDirection.sqrMagnitude > 0.0001f)
+                knockbackDirection.Normalize();
+            else
+                knockbackDirection = -transform.forward;
+
+            storedKnockbackForce = knockback > 0f ? knockback : knockbackForce;
+            isKnockedBack = true;
+            knockbackEndTime = Time.time + knockbackDuration;
+
+            if (stunDuration > 0f)
+                stunEndTime = Time.time + knockbackDuration + stunDuration;
+
+            if (currentPhase == Phase.Attacking)
+            {
+                EnemyCombatManager.ReleaseToken(this);
+                SetPhase(Phase.Reposition);
+            }
+        }
+
+        if (currentHealth <= 0f)
+            Die();
+    }
+
 
 
 
@@ -211,12 +275,12 @@ public class EnemyAI : MonoBehaviour
                 phaseTimer += Time.deltaTime;
 
                 bool animationFinished = false;
-                if (animator != null)
+                if (animator != null && !string.IsNullOrEmpty(spawnTrigger))
                 {
                     AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(0);
-                    if (state.IsName("Spawn") && state.normalizedTime >= 0.95f)
+                    if (state.IsName(spawnTrigger) && state.normalizedTime >= 0.95f)
                         animationFinished = true;
-                    else if (!state.IsName("Spawn") && phaseTimer > 0.5f)
+                    else if (!state.IsName(spawnTrigger) && phaseTimer > 0.5f)
                         animationFinished = true;
                 }
                 else if (phaseTimer >= spawnDuration)
@@ -225,13 +289,10 @@ public class EnemyAI : MonoBehaviour
                 }
 
                 if (animationFinished)
-                {
                     SetPhase(Phase.OrbitFar);
-                }
                 break;
 
             case Phase.OrbitFar:
-
                 orbitAngle += orbitSpeed * 0.5f * Time.deltaTime;
 
                 approachCheckTimer += Time.deltaTime;
@@ -247,7 +308,6 @@ public class EnemyAI : MonoBehaviour
                 break;
 
             case Phase.ApproachClose:
-
                 orbitAngle += orbitSpeed * Time.deltaTime;
                 phaseTimer += Time.deltaTime;
 
@@ -265,7 +325,6 @@ public class EnemyAI : MonoBehaviour
                 break;
 
             case Phase.ReadyToAttack:
-
                 phaseTimer += Time.deltaTime;
 
                 if (Time.time >= nextAttack && EnemyCombatManager.RequestAttackToken(this))
@@ -282,7 +341,6 @@ public class EnemyAI : MonoBehaviour
                 break;
 
             case Phase.Attacking:
-
                 phaseTimer += Time.deltaTime;
 
                 if (phaseTimer >= attackGiveUpTimeout)
@@ -300,9 +358,10 @@ public class EnemyAI : MonoBehaviour
                     playerHealth?.TakeDamage(attackDamage, transform.position);
                     nextAttack = Time.time + attackInterval;
                     hitLanded = true;
+                    hitLandedTime = phaseTimer;
                 }
 
-                if (phaseTimer >= attackLungeDuration + attackFinishPause && hitLanded)
+                if (hitLanded && phaseTimer >= hitLandedTime + attackFinishPause)
                 {
                     EnemyCombatManager.ReleaseToken(this);
                     SetPhase(Phase.Reposition);
@@ -310,7 +369,6 @@ public class EnemyAI : MonoBehaviour
                 break;
 
             case Phase.Reposition:
-
                 phaseTimer += Time.deltaTime;
 
                 if (phaseTimer >= repositionDuration)
@@ -329,10 +387,14 @@ public class EnemyAI : MonoBehaviour
         if (next == Phase.Attacking)
             hitLanded = false;
 
-        if (next == Phase.Reposition)
+        if (next == Phase.Reposition && player != null)
         {
-            repositionDir = (transform.position - player.position).normalized;
-            repositionDir.y = 0;
+            repositionDir = transform.position - player.position;
+            repositionDir.y = 0f;
+            if (repositionDir.sqrMagnitude > 0.0001f)
+                repositionDir.Normalize();
+            else
+                repositionDir = -transform.forward;
         }
 
         currentPhase = next;
@@ -348,8 +410,8 @@ public class EnemyAI : MonoBehaviour
 
         if (currentPhase == Phase.Spawning)
         {
-            moveDir.x = 0;
-            moveDir.z = 0;
+            moveDir.x = 0f;
+            moveDir.z = 0f;
             ApplyGravity();
             controller.Move(moveDir * Time.fixedDeltaTime);
             return;
@@ -357,7 +419,7 @@ public class EnemyAI : MonoBehaviour
 
         Vector3 targetPos = GetTargetPosition();
         Vector3 toTarget = targetPos - transform.position;
-        toTarget.y = 0;
+        toTarget.y = 0f;
 
         float speedMult = currentPhase == Phase.Attacking ? 2.2f
                         : currentPhase == Phase.ApproachClose ? 1.2f
@@ -371,22 +433,23 @@ public class EnemyAI : MonoBehaviour
         }
         else
         {
-            moveDir.x = 0;
-            moveDir.z = 0;
+            moveDir.x = 0f;
+            moveDir.z = 0f;
         }
 
         Vector3 lookDir = player.position - transform.position;
-        lookDir.y = 0;
+        lookDir.y = 0f;
         if (lookDir.sqrMagnitude > 0.01f)
             transform.rotation = Quaternion.LookRotation(lookDir);
 
         if (animator != null)
         {
-            Vector3 flatMoveDir = new Vector3(moveDir.x, 0, moveDir.z);
+            Vector3 flatMoveDir = new Vector3(moveDir.x, 0f, moveDir.z);
             Vector3 localMove = transform.InverseTransformDirection(flatMoveDir);
+            float safeSpeed = speed > 0.001f ? speed : 1f;
 
-            animator.SetFloat(moveXFloat, localMove.x / speed);
-            animator.SetFloat(moveZFloat, localMove.z / speed);
+            animator.SetFloat(moveXFloat, localMove.x / safeSpeed);
+            animator.SetFloat(moveZFloat, localMove.z / safeSpeed);
         }
 
         ApplyGravity();
@@ -404,18 +467,23 @@ public class EnemyAI : MonoBehaviour
         switch (currentPhase)
         {
             case Phase.OrbitFar:
+                rad = clampedAngle * Mathf.Deg2Rad;
+                return player.position + new Vector3(
+                    Mathf.Cos(rad) * farOrbitRadius, 0f,
+                    Mathf.Sin(rad) * farOrbitRadius);
+
             case Phase.ReadyToAttack:
                 rad = clampedAngle * Mathf.Deg2Rad;
                 return player.position + new Vector3(
-                    Mathf.Cos(rad) * farOrbitRadius, 0,
-                    Mathf.Sin(rad) * farOrbitRadius);
+                    Mathf.Cos(rad) * closeOrbitRadius, 0f,
+                    Mathf.Sin(rad) * closeOrbitRadius);
 
             case Phase.ApproachClose:
-                float t = Mathf.Clamp01(phaseTimer / readyToAttackTimeout);
+                float t = readyToAttackTimeout > 0.001f ? Mathf.Clamp01(phaseTimer / readyToAttackTimeout) : 1f;
                 float radius = Mathf.Lerp(farOrbitRadius, closeOrbitRadius, t);
                 rad = clampedAngle * Mathf.Deg2Rad;
                 return player.position + new Vector3(
-                    Mathf.Cos(rad) * radius, 0,
+                    Mathf.Cos(rad) * radius, 0f,
                     Mathf.Sin(rad) * radius);
 
             case Phase.Attacking:
@@ -439,6 +507,8 @@ public class EnemyAI : MonoBehaviour
             isKnockedBack = false;
             if (stunEndTime > Time.time)
                 isStunned = true;
+            else
+                gameObject.layer = normalLayer;
         }
 
         ApplyGravity();
@@ -453,96 +523,64 @@ public class EnemyAI : MonoBehaviour
             moveDir.y += Physics.gravity.y * 2f * Time.fixedDeltaTime;
     }
 
-    void CheckStuck()
-    {
-        if (Vector3.Distance(previousPosition, transform.position) < 0.01f)
-        {
-            stuckCount++;
-            if (stuckCount >= stuckCountMax)
-            {
-                stuckCount = 0f;
-                Vector3 randomDir = new Vector3(
-                    Random.Range(-1f, 1f), 0, Random.Range(-1f, 1f)).normalized;
-                controller.Move(randomDir * currentSpeed * Time.fixedDeltaTime * 5f);
-            }
-        }
-        else
-        {
-            stuckCount = 0f;
-        }
-        previousPosition = transform.position;
-    }
-
     void HandleStun()
     {
-        modelTransform.localPosition = modelOriginalLocalPosition + new Vector3(
-            Random.Range(-stunShakeIntensity, stunShakeIntensity),
-            0,
-            Random.Range(-stunShakeIntensity, stunShakeIntensity)
-        );
+        if (modelTransform != null)
+        {
+            modelTransform.localPosition = modelOriginalLocalPosition + new Vector3(
+                Random.Range(-stunShakeIntensity, stunShakeIntensity),
+                0f,
+                Random.Range(-stunShakeIntensity, stunShakeIntensity)
+            );
+        }
 
         if (Time.time >= stunEndTime)
         {
             isStunned = false;
-            modelTransform.localPosition = modelOriginalLocalPosition;
+            if (modelTransform != null)
+                modelTransform.localPosition = modelOriginalLocalPosition;
             gameObject.layer = normalLayer;
         }
     }
 
-
-
-
-
-    // ---------------------------------------------
-    //  PUBLIC METHODS
-    // ---------------------------------------------
-    public void TakeDamage(float damage, float knockback = 0f, float stunDuration = 0f)
+    Vector3 FindValidCloneSpawnPosition()
     {
-        currentHealth -= damage;
+        int groundMask = ~LayerMask.GetMask("Player", "Enemy", "EnemyKnockback", "Ignore Raycast");
 
-        if (player != null)
-        {
-            gameObject.layer = knockbackLayer;
-            knockbackDirection = (transform.position - player.position).normalized;
-            knockbackDirection.y = 0;
-            storedKnockbackForce = knockback > 0f ? knockback : knockbackForce;
-            isKnockedBack = true;
-            knockbackEndTime = Time.time + knockbackDuration;
-
-            if (stunDuration > 0f)
-                stunEndTime = Time.time + knockbackDuration + stunDuration;
-
-            if (currentPhase == Phase.Attacking)
-            {
-                EnemyCombatManager.ReleaseToken(this);
-                SetPhase(Phase.Reposition);
-            }
-        }
-
-        if (currentHealth <= 0)
-            Die();
-    }
-
-    void Die()
-    {
-        if (generation < maxGeneration && cloneSpawnerPrefab != null && enemyPrefab != null)
+        for (int attempt = 0; attempt < 12; attempt++)
         {
             float angle = Random.Range(0f, Mathf.PI * 2f);
             float distance = Random.Range(cloneSpawnMinRadius, cloneSpawnMaxRadius);
-            Vector3 clonePos = transform.position + new Vector3(
+            Vector3 candidate = transform.position + new Vector3(
                 Mathf.Cos(angle) * distance,
                 cloneSpawnHeightOffset,
                 Mathf.Sin(angle) * distance
             );
 
+            if (Physics.Raycast(candidate + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 10f, groundMask, QueryTriggerInteraction.Ignore))
+                return hit.point + Vector3.up * cloneSpawnHeightOffset;
+        }
+
+        return transform.position + Vector3.up * cloneSpawnHeightOffset;
+    }
+
+    void Die()
+    {
+        if (isDead) return;
+        isDead = true;
+
+        System.Action deathCallback = OnDeath;
+
+        if (generation < maxGeneration && cloneSpawnerPrefab != null && enemyPrefab != null)
+        {
+            Vector3 clonePos = FindValidCloneSpawnPosition();
             GameObject spawnerObj = Instantiate(cloneSpawnerPrefab, clonePos, Quaternion.identity);
             EnemyCloneSpawner spawner = spawnerObj.GetComponent<EnemyCloneSpawner>();
             if (spawner != null)
-                spawner.Initialize(enemyPrefab, cloneSpawnerPrefab, generation + 1,
-                                   maxGeneration, () => OnDeath?.Invoke());
+                spawner.Initialize(enemyPrefab, cloneSpawnerPrefab, generation + 1, maxGeneration, deathCallback);
         }
 
-        OnDeath?.Invoke();
+        deathCallback?.Invoke();
         Destroy(gameObject);
     }
 
@@ -561,21 +599,5 @@ public class EnemyAI : MonoBehaviour
                 count++;
         }
         return count;
-    }
-
-    void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.red;
-        Gizmos.DrawWireSphere(transform.position, detectionRadius);
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, attackRange);
-
-        if (player != null)
-        {
-            Gizmos.color = new Color(1f, 0.5f, 0f, 0.3f);
-            Gizmos.DrawWireSphere(player.position, farOrbitRadius);
-            Gizmos.color = new Color(1f, 0f, 0f, 0.3f);
-            Gizmos.DrawWireSphere(player.position, closeOrbitRadius);
-        }
     }
 }

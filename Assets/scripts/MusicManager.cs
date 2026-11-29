@@ -24,8 +24,9 @@ public class MusicManager : MonoBehaviour
     private AudioSource audioSource;
     private int currentTrack = 0;
     private bool isStopped = false;
-    private bool isPaused = false;
+    private int pauseCount = 0;
     private int savedTimeSamples = 0;
+    private Coroutine fadeCoroutine;
 
 
 
@@ -34,41 +35,26 @@ public class MusicManager : MonoBehaviour
     // ---------------------------------------------
     //  UNITY
     // ---------------------------------------------
-    void Start()
+    void Awake()
     {
         audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.volume = volume;
+    }
+
+    void Start()
+    {
         PlayCurrentTrack();
     }
 
     void Update()
     {
-        if (isStopped || isPaused) return;
+        if (isStopped || pauseCount > 0 || Time.timeScale == 0f) return;
+        if (audioSource == null || tracks == null || tracks.Length == 0) return;
 
         if (!audioSource.isPlaying)
             NextTrack();
     }
 
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE METHODS
-    // ---------------------------------------------
-    void PlayCurrentTrack()
-    {
-        if (tracks.Length == 0) return;
-        audioSource.clip = tracks[currentTrack];
-        audioSource.loop = tracks.Length == 1;
-        audioSource.Play();
-    }
-
-    void NextTrack()
-    {
-        if (tracks.Length == 0) return;
-        currentTrack = (currentTrack + 1) % tracks.Length;
-        PlayCurrentTrack();
-    }
 
 
 
@@ -78,38 +64,95 @@ public class MusicManager : MonoBehaviour
     // ---------------------------------------------
     public void PauseMusic()
     {
-        if (audioSource.isPlaying)
+        if (pauseCount == 0 && audioSource != null && audioSource.isPlaying)
         {
             savedTimeSamples = audioSource.timeSamples;
             audioSource.Pause();
         }
-        isPaused = true;
+        pauseCount++;
     }
 
     public void ResumeMusic()
     {
-        if (isStopped) return;
-        if (audioSource.clip == null) return;
-        isPaused = false;
-        audioSource.timeSamples = savedTimeSamples;
+        if (pauseCount <= 0) return;
+        pauseCount--;
+
+        if (pauseCount > 0 || isStopped || audioSource == null || audioSource.clip == null) return;
+
+        if (audioSource.clip.samples > 0)
+            audioSource.timeSamples = Mathf.Clamp(savedTimeSamples, 0, audioSource.clip.samples - 1);
+
         audioSource.UnPause();
     }
 
     public void StopMusic()
     {
         isStopped = true;
-        StartCoroutine(FadeOut());
+        if (audioSource == null) return;
+
+        if (fadeCoroutine != null) StopCoroutine(fadeCoroutine);
+        fadeCoroutine = StartCoroutine(FadeOut());
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE METHODS
+    // ---------------------------------------------
+    void PlayCurrentTrack()
+    {
+        if (audioSource == null || tracks == null || tracks.Length == 0) return;
+
+        AudioClip clip = tracks[currentTrack];
+        if (clip == null)
+        {
+            bool anyValid = false;
+            for (int i = 0; i < tracks.Length; i++)
+            {
+                if (tracks[i] != null)
+                {
+                    currentTrack = i;
+                    clip = tracks[i];
+                    anyValid = true;
+                    break;
+                }
+            }
+            if (!anyValid) return;
+        }
+
+        audioSource.clip = clip;
+        audioSource.loop = tracks.Length == 1;
+        audioSource.volume = volume;
+        audioSource.Play();
+    }
+
+    void NextTrack()
+    {
+        if (tracks == null || tracks.Length == 0) return;
+
+        for (int i = 0; i < tracks.Length; i++)
+        {
+            currentTrack = (currentTrack + 1) % tracks.Length;
+            if (tracks[currentTrack] != null)
+            {
+                PlayCurrentTrack();
+                return;
+            }
+        }
     }
 
     IEnumerator FadeOut()
     {
         float startVolume = audioSource.volume;
-        while (audioSource.volume > 0)
+        while (audioSource.volume > 0f)
         {
-            audioSource.volume -= startVolume * Time.unscaledDeltaTime * 2f;
+            audioSource.volume = Mathf.Max(0f, audioSource.volume - startVolume * Time.unscaledDeltaTime * 2f);
             yield return null;
         }
         audioSource.Stop();
-        audioSource.volume = startVolume;
+        audioSource.volume = volume;
+        fadeCoroutine = null;
     }
 }

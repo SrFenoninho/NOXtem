@@ -35,6 +35,7 @@ public class GlowEmitter : MonoBehaviour
     private GameObject particleObj;
     private ParticleSystem particles;
     private ParticleSystem.EmissionModule emission;
+    private Material glowMaterial;
 
 
 
@@ -49,6 +50,53 @@ public class GlowEmitter : MonoBehaviour
             InitializeGlow();
     }
 
+    void OnDestroy()
+    {
+        if (glowMaterial != null)
+        {
+            Destroy(glowMaterial);
+            glowMaterial = null;
+        }
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public void DisableGlow()
+    {
+        enableGlow = false;
+
+        if (particles != null)
+            particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+        if (particleObj != null)
+            particleObj.SetActive(false);
+    }
+
+    public void EnableGlow()
+    {
+        enableGlow = true;
+
+        if (particleObj == null)
+            InitializeGlow();
+
+        if (particleObj != null)
+            particleObj.SetActive(true);
+
+        if (particles != null)
+            particles.Play();
+    }
+
+    public void TriggerGlowEnd()
+    {
+        DisableGlow();
+    }
+
+
 
 
 
@@ -57,10 +105,12 @@ public class GlowEmitter : MonoBehaviour
     // ---------------------------------------------
     void InitializeGlow()
     {
+        if (particleObj != null) return;
+
         particleObj = new GameObject("GlowParticles");
         particleObj.transform.SetParent(transform);
         particleObj.transform.localRotation = Quaternion.identity;
-        Renderer rend = GetComponent<Renderer>();
+        Renderer rend = GetComponentInChildren<Renderer>();
         if (rend != null)
             particleObj.transform.position = rend.bounds.center;
         else
@@ -119,57 +169,38 @@ public class GlowEmitter : MonoBehaviour
 
         var renderer = particles.GetComponent<ParticleSystemRenderer>();
         Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        if (particleShader == null) particleShader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+        if (particleShader == null) particleShader = Shader.Find("Sprites/Default");
 
-        renderer.material = new Material(particleShader);
-        if (particleTexture != null)
+        if (particleShader != null)
         {
-            if (renderer.material.HasProperty("_BaseMap")) renderer.material.SetTexture("_BaseMap", particleTexture);
-            else renderer.material.mainTexture = particleTexture;
-        }
+            glowMaterial = new Material(particleShader);
+            if (glowMaterial.HasProperty("_Surface"))
+            {
+                glowMaterial.SetFloat("_Surface", 1f);
+                glowMaterial.SetFloat("_Blend", 0f);
+                glowMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                glowMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                glowMaterial.SetFloat("_ZWrite", 0f);
+                glowMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                glowMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            }
 
-        if (renderer.material.HasProperty("_BaseColor"))
-            renderer.material.SetColor("_BaseColor", glowColor);
-        else if (renderer.material.HasProperty("_TintColor"))
-            renderer.material.SetColor("_TintColor", glowColor);
-        else if (renderer.material.HasProperty("_Color"))
-            renderer.material.color = glowColor;
+            if (particleTexture != null)
+            {
+                if (glowMaterial.HasProperty("_BaseMap")) glowMaterial.SetTexture("_BaseMap", particleTexture);
+                else glowMaterial.mainTexture = particleTexture;
+            }
+
+            if (glowMaterial.HasProperty("_BaseColor"))
+                glowMaterial.SetColor("_BaseColor", glowColor);
+            else if (glowMaterial.HasProperty("_TintColor"))
+                glowMaterial.SetColor("_TintColor", glowColor);
+            else if (glowMaterial.HasProperty("_Color"))
+                glowMaterial.color = glowColor;
+
+            renderer.material = glowMaterial;
+        }
 
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
-    }
-
-
-
-
-    // ---------------------------------------------
-    //  PUBLIC METHODS
-    // ---------------------------------------------
-    public void DisableGlow()
-    {
-        if (particles != null)
-            particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-
-        if (particleObj != null)
-            particleObj.SetActive(false);
-    }
-
-    public void EnableGlow()
-    {
-        if (particleObj == null)
-        {
-            enableGlow = true;
-            InitializeGlow();
-        }
-
-        if (particleObj != null)
-            particleObj.SetActive(true);
-
-        if (particles != null)
-            particles.Play();
-    }
-
-    public void TriggerGlowEnd()
-    {
-        DisableGlow();
     }
 }

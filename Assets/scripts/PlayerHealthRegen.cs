@@ -33,6 +33,7 @@ public class PlayerHealthRegen : MonoBehaviour
     void Start()
     {
         playerHealth = GetComponent<PlayerHealth>();
+        nextRegen = Time.time + regenInterval;
     }
 
     void Update()
@@ -47,17 +48,17 @@ public class PlayerHealthRegen : MonoBehaviour
 
 
 
+
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
     void Regenerate()
     {
+        if (playerHealth == null || !playerHealth.enabled || playerHealth.currentHealth <= 0f) return;
+
         if (playerHealth.currentHealth < playerHealth.maxHealth)
         {
-            playerHealth.currentHealth += regenAmount;
-
-            if (playerHealth.currentHealth > playerHealth.maxHealth)
-                playerHealth.currentHealth = playerHealth.maxHealth;
+            playerHealth.currentHealth = Mathf.Min(playerHealth.maxHealth, playerHealth.currentHealth + regenAmount);
         }
     }
 }

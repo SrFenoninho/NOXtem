@@ -24,6 +24,17 @@ public class RadialMenuManager : MonoBehaviour
     public AudioClip[] voiceLines;
     public AudioClip[] optionAudios;
 
+    [Header("Menu State")]
+    public bool isMenuOpen = false;
+    public string currentContext = "default";
+
+    [Header("Current Options")]
+    public string option1 = "Option 1";
+    public string option2 = "Option 2";
+    public string option3 = "Option 3";
+    public string option4 = "Option 4";
+
+
 
 
 
@@ -31,18 +42,10 @@ public class RadialMenuManager : MonoBehaviour
     //  PRIVATE STATE
     // ---------------------------------------------
     private AudioSource audioSource;
-
-    [Header("Menu State")]
-    public bool isMenuOpen = false;
-    public string currentContext = "default";
+    private FPMove fpMove;
     private bool isVoicelinePlaying = false;
     private bool isOptionAudioPlaying = false;
-
-    [Header("Current Options")]
-    public string option1 = "Option 1";
-    public string option2 = "Option 2";
-    public string option3 = "Option 3";
-    public string option4 = "Option 4";
+    private int pendingOption = -1;
 
 
 
@@ -57,17 +60,17 @@ public class RadialMenuManager : MonoBehaviour
         if (audioSource == null)
             audioSource = gameObject.AddComponent<AudioSource>();
 
-        button1.onClick.AddListener(ClickOption1);
-        button2.onClick.AddListener(ClickOption2);
-        button3.onClick.AddListener(ClickOption3);
-        button4.onClick.AddListener(ClickOption4);
+        fpMove = FindFirstObjectByType<FPMove>();
 
-        radialMenuUI.SetActive(false);
+        if (button1 != null) button1.onClick.AddListener(ClickOption1);
+        if (button2 != null) button2.onClick.AddListener(ClickOption2);
+        if (button3 != null) button3.onClick.AddListener(ClickOption3);
+        if (button4 != null) button4.onClick.AddListener(ClickOption4);
 
-        button1.GetComponentInChildren<Text>().text = option1;
-        button2.GetComponentInChildren<Text>().text = option2;
-        button3.GetComponentInChildren<Text>().text = option3;
-        button4.GetComponentInChildren<Text>().text = option4;
+        if (radialMenuUI != null)
+            radialMenuUI.SetActive(false);
+
+        UpdateButtonLabels();
     }
 
     void Update()
@@ -75,21 +78,25 @@ public class RadialMenuManager : MonoBehaviour
         if (isVoicelinePlaying && !audioSource.isPlaying)
         {
             isVoicelinePlaying = false;
-            Cursor.visible = true;
-            Cursor.lockState = CursorLockMode.None;
-            radialMenuUI.SetActive(true);
-            Time.timeScale = 0;
+            ShowRadialUI();
         }
 
         if (isOptionAudioPlaying && !audioSource.isPlaying)
         {
             isOptionAudioPlaying = false;
+            int optionToRun = pendingOption;
+            pendingOption = -1;
+
+            if (optionToRun > 0)
+                ExecuteOption(optionToRun);
+
             FullCloseMenu();
         }
 
         if (Input.GetKeyDown(KeyCode.Q))
         {
-            if (!isMenuOpen && GameStateManager.Instance.CanOpenRadialMenu())
+            bool canOpen = GameStateManager.Instance == null || GameStateManager.Instance.CanOpenRadialMenu();
+            if (!isMenuOpen && canOpen)
             {
                 OpenMenu();
             }
@@ -99,12 +106,13 @@ public class RadialMenuManager : MonoBehaviour
                 {
                     audioSource.Stop();
                     isOptionAudioPlaying = false;
+                    pendingOption = -1;
                 }
                 FullCloseMenu();
             }
         }
 
-        if (isMenuOpen && !isVoicelinePlaying && !isOptionAudioPlaying && radialMenuUI.activeSelf)
+        if (isMenuOpen && !isVoicelinePlaying && !isOptionAudioPlaying && radialMenuUI != null && radialMenuUI.activeSelf)
         {
             if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) SelectOption(1);
             else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) SelectOption(2);
@@ -113,53 +121,133 @@ public class RadialMenuManager : MonoBehaviour
         }
     }
 
+    void OnDestroy()
+    {
+        if (isMenuOpen)
+            FullCloseMenu();
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public void ClickOption1() { SelectOption(1); }
+    public void ClickOption2() { SelectOption(2); }
+    public void ClickOption3() { SelectOption(3); }
+    public void ClickOption4() { SelectOption(4); }
+
+    public void SetContext(string newContext, string opt1, string opt2, string opt3, string opt4)
+    {
+        currentContext = newContext;
+        option1 = opt1;
+        option2 = opt2;
+        option3 = opt3;
+        option4 = opt4;
+        UpdateButtonLabels();
+    }
+
+
 
 
 
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
+    void UpdateButtonLabels()
+    {
+        SetButtonLabel(button1, option1);
+        SetButtonLabel(button2, option2);
+        SetButtonLabel(button3, option3);
+        SetButtonLabel(button4, option4);
+    }
+
+    void SetButtonLabel(Button btn, string label)
+    {
+        if (btn == null) return;
+        Text txt = btn.GetComponentInChildren<Text>();
+        if (txt != null) txt.text = label;
+    }
+
+    void ShowRadialUI()
+    {
+        Cursor.visible = true;
+        Cursor.lockState = CursorLockMode.None;
+        if (radialMenuUI != null) radialMenuUI.SetActive(true);
+        Time.timeScale = 0f;
+    }
+
     void OpenMenu()
     {
-        GameStateManager.Instance.PushState(GameState.RadialMenu);
+        if (radialMenuUI == null) return;
+
+        GameStateManager.Instance?.PushState(GameState.RadialMenu);
         isMenuOpen = true;
+        pendingOption = -1;
         radialMenuUI.SetActive(false);
 
-        if (voiceLines.Length > 0)
+        if (fpMove != null)
+        {
+            fpMove.inputBlocked = true;
+            fpMove.cameraBlocked = true;
+        }
+
+        if (voiceLines != null && voiceLines.Length > 0)
         {
             AudioClip randomVoice = voiceLines[Random.Range(0, voiceLines.Length)];
-            audioSource.PlayOneShot(randomVoice);
-            isVoicelinePlaying = true;
+            if (randomVoice != null)
+            {
+                audioSource.PlayOneShot(randomVoice);
+                isVoicelinePlaying = true;
+            }
+            else
+            {
+                ShowRadialUI();
+            }
         }
         else
         {
-            Cursor.visible = true;
-            Cursor.lockState = CursorLockMode.None;
-            radialMenuUI.SetActive(true);
+            ShowRadialUI();
         }
         audioSource.pitch = 1f;
     }
 
     void FullCloseMenu()
     {
-        GameStateManager.Instance.PopState();
-        Cursor.visible = false;
-        Cursor.lockState = CursorLockMode.Locked;
-        radialMenuUI.SetActive(false);
+        if (!isMenuOpen) return;
+
         isMenuOpen = false;
         isVoicelinePlaying = false;
         isOptionAudioPlaying = false;
-        Time.timeScale = 1;
+        pendingOption = -1;
+
+        if (radialMenuUI != null) radialMenuUI.SetActive(false);
+
+        if (fpMove != null)
+        {
+            fpMove.inputBlocked = false;
+            fpMove.cameraBlocked = false;
+        }
+
+        Cursor.visible = false;
+        Cursor.lockState = CursorLockMode.Locked;
+        Time.timeScale = 1f;
+        GameStateManager.Instance?.PopState(GameState.RadialMenu);
     }
 
     void SelectOption(int optionNumber)
     {
-        radialMenuUI.SetActive(false);
+        if (optionNumber < 1) return;
+
+        if (radialMenuUI != null) radialMenuUI.SetActive(false);
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
 
-        if (optionAudios.Length >= optionNumber && optionAudios[optionNumber - 1] != null)
+        if (optionAudios != null && optionAudios.Length >= optionNumber && optionAudios[optionNumber - 1] != null)
         {
+            pendingOption = optionNumber;
             audioSource.PlayOneShot(optionAudios[optionNumber - 1]);
             isOptionAudioPlaying = true;
         }
@@ -182,43 +270,13 @@ public class RadialMenuManager : MonoBehaviour
 
     void HandleDefaultOption(int option)
     {
-        switch (option)
-        {
-        }
     }
 
     void HandleDoorOption(int option)
     {
-        switch (option)
-        {
-        }
     }
 
     void HandleTerminalOption(int option)
     {
-        switch (option)
-        {
-        }
-    }
-
-
-
-
-
-    // ---------------------------------------------
-    //  PUBLIC METHODS
-    // ---------------------------------------------
-    public void ClickOption1() { SelectOption(1); }
-    public void ClickOption2() { SelectOption(2); }
-    public void ClickOption3() { SelectOption(3); }
-    public void ClickOption4() { SelectOption(4); }
-
-    public void SetContext(string newContext, string opt1, string opt2, string opt3, string opt4)
-    {
-        currentContext = newContext;
-        option1 = opt1;
-        option2 = opt2;
-        option3 = opt3;
-        option4 = opt4;
     }
 }

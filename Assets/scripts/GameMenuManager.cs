@@ -2,7 +2,6 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using System.Collections.Generic;
-using UnityEngine.SceneManagement;
 
 public class GameMenuManager : MonoBehaviour
 {
@@ -14,12 +13,10 @@ public class GameMenuManager : MonoBehaviour
     //  INSPECTOR
     // ---------------------------------------------
     [Header("References")]
-
     public FPMove fPMove;
     public string mainMenuSceneName = "MainMenu";
 
-    [Header("Inventory Animation")]
-    [Header("Player Frames — Per Health Level")]
+    [Header("Player Frames - Per Health Level")]
     public Texture2D[] playerFrames_HP100;
     public Texture2D[] playerFrames_HP75;
     public Texture2D[] playerFrames_HP50;
@@ -42,86 +39,86 @@ public class GameMenuManager : MonoBehaviour
     [Range(10f, 300f)] public float defaultSensitivity = 100f;
     [Range(0f, 1f)] public float defaultVolume = 1f;
 
-    [Header("Colours — Background")]
-
-    [UnityEngine.Serialization.FormerlySerializedAs("darkBg")]
+    [Header("Colours - Background")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corFundoEscuro")]
     public Color darkBg = new Color(0f, 0f, 0f, 0.88f);
-    [UnityEngine.Serialization.FormerlySerializedAs("windowBg")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corJanela")]
     public Color windowBg = new Color(0.08f, 0.08f, 0.08f, 1f);
-    [UnityEngine.Serialization.FormerlySerializedAs("tabBarBg")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corBarraTabs")]
     public Color tabBarBg = new Color(0.05f, 0.05f, 0.05f, 1f);
-    [UnityEngine.Serialization.FormerlySerializedAs("tabActive")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corTabAtiva")]
     public Color tabActive = new Color(0.2f, 0.2f, 0.2f, 1f);
-    [UnityEngine.Serialization.FormerlySerializedAs("tabInactive")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corTabInativa")]
     public Color tabInactive = new Color(0.1f, 0.1f, 0.1f, 1f);
-    [UnityEngine.Serialization.FormerlySerializedAs("gridZoneBg")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corZonaGrelha")]
     public Color gridZoneBg = new Color(0.06f, 0.06f, 0.06f, 1f);
-    [UnityEngine.Serialization.FormerlySerializedAs("slotBg")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corSlot")]
     public Color slotBg = new Color(0.15f, 0.15f, 0.15f, 1f);
-    [UnityEngine.Serialization.FormerlySerializedAs("emptyImageBg")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corImagemVazia")]
     public Color emptyImageBg = new Color(0.12f, 0.12f, 0.12f, 1f);
 
-    [Header("Colours — Buttons")]
-    [UnityEngine.Serialization.FormerlySerializedAs("quitButton")]
+    [Header("Colours - Buttons")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corBotaoSair")]
     public Color quitButton = new Color(0.6f, 0.1f, 0.1f, 1f);
-    [UnityEngine.Serialization.FormerlySerializedAs("backButton")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corBotaoVoltar")]
     public Color backButton = new Color(0.15f, 0.15f, 0.15f, 1f);
-    [UnityEngine.Serialization.FormerlySerializedAs("qualityButton")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corBotaoQualidade")]
     public Color qualityButton = new Color(0.2f, 0.2f, 0.2f, 1f);
 
-    [Header("Colours — Slider")]
-    [UnityEngine.Serialization.FormerlySerializedAs("sliderBg")]
+    [Header("Colours - Slider")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corSliderBg")]
     public Color sliderBg = new Color(0.3f, 0.3f, 0.3f, 1f);
-    [UnityEngine.Serialization.FormerlySerializedAs("sliderFill")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corSliderFill")]
     public Color sliderFill = new Color(0.2f, 0.6f, 1f, 1f);
 
-    [Header("Colours — Text")]
-    [UnityEngine.Serialization.FormerlySerializedAs("textNormal")]
+    [Header("Colours - Text")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corTextoNormal")]
     public Color textNormal = Color.white;
-    [UnityEngine.Serialization.FormerlySerializedAs("textLabels")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corTextoLabels")]
     public Color textLabels = new Color(0.3f, 1f, 0.3f);
-    [UnityEngine.Serialization.FormerlySerializedAs("textEmpty")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corTextoVazio")]
     public Color textEmpty = new Color(0.5f, 0.5f, 0.5f);
 
-    [Header("Colours — Item Type (Fallback)")]
-    [UnityEngine.Serialization.FormerlySerializedAs("itemKey")]
+    [Header("Colours - Item Type (Fallback)")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corItemChave")]
     public Color itemKey = new Color(1f, 0.85f, 0.3f);
-    [UnityEngine.Serialization.FormerlySerializedAs("itemNote")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corItemNota")]
     public Color itemNote = new Color(0.9f, 0.9f, 0.9f);
-    [UnityEngine.Serialization.FormerlySerializedAs("itemTool")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corItemFerramenta")]
     public Color itemTool = new Color(0.5f, 0.8f, 1f);
-    [UnityEngine.Serialization.FormerlySerializedAs("itemUnknown")]
+    [UnityEngine.Serialization.FormerlySerializedAs("corItemDesconhecido")]
     public Color itemUnknown = new Color(0.5f, 0.5f, 0.5f);
 
-    [Header("Sizes — Window (0 to 1)")]
-    [UnityEngine.Serialization.FormerlySerializedAs("windowMargin")]
+    [Header("Sizes - Window (0 to 1)")]
+    [UnityEngine.Serialization.FormerlySerializedAs("janelaMargem")]
     public Vector2 windowMargin = Vector2.zero;
 
-    [Header("Sizes — Inventory Slots")]
-    [UnityEngine.Serialization.FormerlySerializedAs("slotSize")]
+    [Header("Sizes - Inventory Slots")]
+    [UnityEngine.Serialization.FormerlySerializedAs("slotTamanho")]
     public float slotSize = 90f;
-    [UnityEngine.Serialization.FormerlySerializedAs("slotSpacing")]
+    [UnityEngine.Serialization.FormerlySerializedAs("slotEspaco")]
     public float slotSpacing = 8f;
     public int slotsPorLinha = 5;
 
-    [Header("Sizes — Text")]
-    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeTabs")]
+    [Header("Sizes - Text")]
+    [UnityEngine.Serialization.FormerlySerializedAs("fonteTabs")]
     public int fontSizeTabs = 14;
-    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeLabels")]
+    [UnityEngine.Serialization.FormerlySerializedAs("fonteLabels")]
     public int fontSizeLabels = 14;
-    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeDefault")]
+    [UnityEngine.Serialization.FormerlySerializedAs("fonteDef")]
     public int fontSizeDefault = 16;
-    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeButtons")]
+    [UnityEngine.Serialization.FormerlySerializedAs("fonteBotoes")]
     public int fontSizeButtons = 14;
-    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeSlotName")]
+    [UnityEngine.Serialization.FormerlySerializedAs("fonteSlotsNome")]
     public int fontSizeSlotName = 10;
-    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeEmpty")]
+    [UnityEngine.Serialization.FormerlySerializedAs("fonteVazio")]
     public int fontSizeEmpty = 18;
-    [UnityEngine.Serialization.FormerlySerializedAs("fontSizeQuitTitle")]
+    [UnityEngine.Serialization.FormerlySerializedAs("fonteSairTitulo")]
     public int fontSizeQuitTitle = 20;
 
     [Header("Visual Customisation")]
     public TMP_FontAsset customFont;
+
 
 
 
@@ -133,7 +130,6 @@ public class GameMenuManager : MonoBehaviour
     private GameObject tabInventario, tabDefinicoes, tabControlos, tabSair;
     private Button btnInventario, btnDefinicoes, btnControlosTab, btnSairTab;
 
-
     private List<GameObject> slots = new List<GameObject>();
     private Transform slotsRoot;
 
@@ -142,6 +138,12 @@ public class GameMenuManager : MonoBehaviour
     private int currentTextureQuality;
 
     private bool isOpen = false;
+    private bool settingsDirty = false;
+    private bool orbitCamWasEnabled = false;
+
+    private TPMove tpMove;
+    private OrbitCam orbitCam;
+    private PlayerHealth cachedPlayerHealth;
 
     private RawImage playerRawImage;
     private RawImage williamRawImage;
@@ -155,6 +157,7 @@ public class GameMenuManager : MonoBehaviour
 
     private AudioSource inventoryAudioSource;
     private List<AudioSource> pausedSources = new List<AudioSource>();
+    private List<MusicManager> pausedMusicManagers = new List<MusicManager>();
 
 
 
@@ -169,9 +172,14 @@ public class GameMenuManager : MonoBehaviour
         currentVolume = PlayerPrefs.GetFloat("Volume", defaultVolume);
         currentTextureQuality = PlayerPrefs.GetInt("TextureQuality", QualitySettings.globalTextureMipmapLimit);
 
+        tpMove = FindFirstObjectByType<TPMove>();
+        orbitCam = FindFirstObjectByType<OrbitCam>();
+        cachedPlayerHealth = FindFirstObjectByType<PlayerHealth>();
+
         AudioListener.volume = currentVolume;
         QualitySettings.globalTextureMipmapLimit = currentTextureQuality;
         if (fPMove != null) fPMove.mouseSensitivity = currentSensitivity;
+        if (orbitCam != null) orbitCam.sensitivity = currentSensitivity;
 
         inventoryAudioSource = gameObject.AddComponent<AudioSource>();
         inventoryAudioSource.loop = true;
@@ -189,6 +197,22 @@ public class GameMenuManager : MonoBehaviour
 
     void OnDestroy()
     {
+        if (settingsDirty)
+        {
+            PlayerPrefs.Save();
+            settingsDirty = false;
+        }
+
+        if (isOpen)
+        {
+            isOpen = false;
+            if (inventoryAudioSource != null) inventoryAudioSource.Stop();
+            ResumeAllAudio();
+            Time.timeScale = 1f;
+            SetGameplayInputBlocked(false);
+            GameStateManager.Instance?.PopState(GameState.Inventory);
+        }
+
         if (InventoryManager.Instance != null)
             InventoryManager.Instance.OnInventoryChanged -= RefreshInventory;
     }
@@ -197,6 +221,8 @@ public class GameMenuManager : MonoBehaviour
     {
         if (Input.GetKeyDown(KeyCode.Escape))
             ToggleMenu();
+
+        if (!isOpen) return;
 
         if (playerRawImage != null)
         {
@@ -207,9 +233,12 @@ public class GameMenuManager : MonoBehaviour
                 playerFrameIndex = 0;
                 previousPlayerFrameArray = currentPlayerFrameArray;
                 playerAnimTimer = 0f;
+
+                if (currentPlayerFrameArray != null && currentPlayerFrameArray.Length > 0 && currentPlayerFrameArray[0] != null)
+                    playerRawImage.texture = currentPlayerFrameArray[0];
             }
 
-            if (currentPlayerFrameArray != null && currentPlayerFrameArray.Length > 0)
+            if (playerFPS > 0f && currentPlayerFrameArray != null && currentPlayerFrameArray.Length > 0)
             {
                 playerAnimTimer += Time.unscaledDeltaTime;
                 if (playerAnimTimer >= 1f / playerFPS)
@@ -222,7 +251,7 @@ public class GameMenuManager : MonoBehaviour
             }
         }
 
-        if (williamRawImage != null && williamFrames != null && williamFrames.Length > 1)
+        if (williamFPS > 0f && williamRawImage != null && williamFrames != null && williamFrames.Length > 1)
         {
             williamAnimTimer += Time.unscaledDeltaTime;
             if (williamAnimTimer >= 1f / williamFPS)
@@ -234,6 +263,7 @@ public class GameMenuManager : MonoBehaviour
             }
         }
     }
+
 
 
 
@@ -252,6 +282,9 @@ public class GameMenuManager : MonoBehaviour
         }
         else
         {
+            if (GameStateManager.Instance != null && !GameStateManager.Instance.Is(GameState.Inventory))
+                return;
+
             CloseMenu();
         }
     }
@@ -271,7 +304,7 @@ public class GameMenuManager : MonoBehaviour
             inventoryAudioSource.Play();
         }
 
-        if (fPMove != null) { fPMove.inputBlocked = true; fPMove.cameraBlocked = true; }
+        SetGameplayInputBlocked(true);
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
         GameStateManager.Instance?.PushState(GameState.Inventory);
@@ -283,24 +316,66 @@ public class GameMenuManager : MonoBehaviour
         isOpen = false;
         menuRoot.SetActive(false);
 
+        if (settingsDirty)
+        {
+            PlayerPrefs.Save();
+            settingsDirty = false;
+        }
+
         inventoryAudioSource.Stop();
 
         ResumeAllAudio();
 
         Time.timeScale = 1f;
 
-        if (fPMove != null) { fPMove.inputBlocked = false; fPMove.cameraBlocked = false; }
+        SetGameplayInputBlocked(false);
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
-        GameStateManager.Instance?.PopState();
+        GameStateManager.Instance?.PopState(GameState.Inventory);
+    }
+
+    void SetGameplayInputBlocked(bool blocked)
+    {
+        if (fPMove != null)
+        {
+            fPMove.inputBlocked = blocked;
+            fPMove.cameraBlocked = blocked;
+        }
+
+        if (tpMove != null)
+            tpMove.inputBlocked = blocked;
+
+        if (orbitCam != null)
+        {
+            if (blocked)
+            {
+                orbitCamWasEnabled = orbitCam.enabled;
+                orbitCam.enabled = false;
+            }
+            else if (orbitCamWasEnabled)
+            {
+                orbitCam.enabled = true;
+            }
+        }
     }
 
     void PauseAllAudio()
     {
         pausedSources.Clear();
+        pausedMusicManagers.Clear();
+
+        HashSet<AudioSource> musicSources = new HashSet<AudioSource>();
+        foreach (MusicManager mm in FindObjectsByType<MusicManager>(FindObjectsSortMode.None))
+        {
+            mm.PauseMusic();
+            pausedMusicManagers.Add(mm);
+            foreach (AudioSource mSrc in mm.GetComponents<AudioSource>())
+                musicSources.Add(mSrc);
+        }
+
         foreach (AudioSource src in FindObjectsByType<AudioSource>(FindObjectsSortMode.None))
         {
-            if (src == inventoryAudioSource) continue;
+            if (src == inventoryAudioSource || musicSources.Contains(src)) continue;
             if (src.isPlaying)
             {
                 src.Pause();
@@ -311,6 +386,13 @@ public class GameMenuManager : MonoBehaviour
 
     void ResumeAllAudio()
     {
+        foreach (MusicManager mm in pausedMusicManagers)
+        {
+            if (mm != null)
+                mm.ResumeMusic();
+        }
+        pausedMusicManagers.Clear();
+
         foreach (AudioSource src in pausedSources)
         {
             if (src != null)
@@ -321,13 +403,13 @@ public class GameMenuManager : MonoBehaviour
 
     Texture2D[] GetCurrentPlayerFrameArray()
     {
-        PlayerHealth playerHealth = FindFirstObjectByType<PlayerHealth>();
-        if (playerHealth == null)
+        if (cachedPlayerHealth == null)
+            cachedPlayerHealth = FindFirstObjectByType<PlayerHealth>();
+
+        if (cachedPlayerHealth == null || cachedPlayerHealth.maxHealth <= 0f)
             return playerFrames_HP100;
 
-        float currentHealth = playerHealth.currentHealth;
-        float maxHealth = playerHealth.maxHealth;
-        float healthPercent = (currentHealth / maxHealth) * 100f;
+        float healthPercent = (cachedPlayerHealth.currentHealth / cachedPlayerHealth.maxHealth) * 100f;
 
         if (healthPercent > 75f)
             return playerFrames_HP100;
@@ -465,8 +547,9 @@ public class GameMenuManager : MonoBehaviour
             currentSensitivity = v;
             if (sensLabel != null) sensLabel.text = $"Mouse Sensitivity: {Mathf.RoundToInt(v)}%";
             if (fPMove != null) fPMove.mouseSensitivity = v;
+            if (orbitCam != null) orbitCam.sensitivity = v;
             PlayerPrefs.SetFloat("Sensitivity", v);
-            PlayerPrefs.Save();
+            settingsDirty = true;
         });
 
         TextMeshProUGUI volLabel = CreateLabel(tabDefinicoes.transform, $"Volume: {Mathf.RoundToInt(currentVolume * 100f)}%",
@@ -480,7 +563,7 @@ public class GameMenuManager : MonoBehaviour
             if (volLabel != null) volLabel.text = $"Volume: {Mathf.RoundToInt(v * 100f)}%";
             AudioListener.volume = v;
             PlayerPrefs.SetFloat("Volume", v);
-            PlayerPrefs.Save();
+            settingsDirty = true;
         });
 
         CreateLabel(tabDefinicoes.transform, "Texture Quality",
@@ -500,6 +583,7 @@ public class GameMenuManager : MonoBehaviour
                 QualitySettings.globalTextureMipmapLimit = q;
                 PlayerPrefs.SetInt("TextureQuality", q);
                 PlayerPrefs.Save();
+                settingsDirty = false;
             });
         }
     }
@@ -516,8 +600,8 @@ public class GameMenuManager : MonoBehaviour
                         "Left Ctrl  -  Crouch\n" +
                         "E  -  Interact\n" +
                         "F  -  Lighter\n" +
-                        "TAB  -  Inventory\n" +
-                        "ESC  -  Pause Menu";
+                        "TAB  -  Objectives\n" +
+                        "ESC  -  Inventory / Pause Menu";
         CreateLabel(col1.transform, fpText, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.85f), fontSizeDefault, textNormal);
 
         GameObject col2 = CreatePanel(tabControlos.transform, "Col2", new Vector2(0.52f, 0.1f), new Vector2(0.96f, 0.9f), Color.clear);
@@ -528,8 +612,8 @@ public class GameMenuManager : MonoBehaviour
                         "Left Click  -  Light Attack Combo\n" +
                         "Right Click  -  Heavy Attack\n" +
                         "Q  -  Block / Defense\n" +
-                        "TAB  -  Inventory\n" +
-                        "ESC  -  Pause Menu";
+                        "TAB  -  Objectives\n" +
+                        "ESC  -  Inventory / Pause Menu";
         CreateLabel(col2.transform, tpText, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.85f), fontSizeDefault, textNormal);
     }
 
@@ -545,15 +629,20 @@ public class GameMenuManager : MonoBehaviour
             new Vector2(0.3f, 0.38f), new Vector2(0.7f, 0.52f), quitButton);
         btnSairConfirm.onClick.AddListener(() =>
         {
+            btnSairConfirm.interactable = false;
+            isOpen = false;
+            if (menuRoot != null) menuRoot.SetActive(false);
+            if (inventoryAudioSource != null) inventoryAudioSource.Stop();
+
             SaveSystem.SaveProgress();
 
             PlayerPrefs.SetFloat("Sensitivity", currentSensitivity);
             PlayerPrefs.SetFloat("Volume", currentVolume);
             PlayerPrefs.SetInt("TextureQuality", currentTextureQuality);
             PlayerPrefs.Save();
+            settingsDirty = false;
 
-            Time.timeScale = 1f;
-
+            GameStateManager.Instance?.PopState(GameState.Inventory);
             LoadingManager.Carregar(mainMenuSceneName);
         });
 
@@ -594,16 +683,18 @@ public class GameMenuManager : MonoBehaviour
             TextMeshProUGUI t = msg.GetComponent<TextMeshProUGUI>();
             t.text = "Inventory empty"; t.alignment = TMPro.TextAlignmentOptions.Center;
             t.fontSize = fontSizeEmpty; t.enableAutoSizing = false;
+            t.color = textEmpty;
             if (customFont != null) t.font = customFont;
             slots.Add(msg);
             return;
         }
 
+        int cols = Mathf.Max(1, slotsPorLinha);
         for (int i = 0; i < items.Count; i++)
         {
             InventoryItem item = items[i];
-            int col = i % slotsPorLinha;
-            int row = i / slotsPorLinha;
+            int col = i % cols;
+            int row = i / cols;
 
             GameObject slot = new GameObject("Slot_" + i, typeof(RectTransform), typeof(Image));
             slot.transform.SetParent(slotsRoot, false);
@@ -723,6 +814,7 @@ public class GameMenuManager : MonoBehaviour
         TextMeshProUGUI t = go.GetComponent<TextMeshProUGUI>();
         t.text = text; t.alignment = TMPro.TextAlignmentOptions.Left;
         t.fontSize = fontSize; t.enableAutoSizing = false;
+        t.color = color ?? textNormal;
         if (customFont != null) t.font = customFont;
         return t;
     }

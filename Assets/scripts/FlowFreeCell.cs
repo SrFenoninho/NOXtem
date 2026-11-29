@@ -23,6 +23,7 @@ public class FlowFreeCell : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
+    private static Sprite cachedCircleSprite;
     private FlowFreeGame game;
 
 
@@ -41,7 +42,9 @@ public class FlowFreeCell : MonoBehaviour
         if (bgImage == null)
             bgImage = GetComponent<Image>();
 
-        game.RegisterCell(this);
+        if (game != null)
+            game.RegisterCell(this);
+
         UpdateVisual();
     }
 
@@ -52,7 +55,8 @@ public class FlowFreeCell : MonoBehaviour
         Color cellColor = game.GetCellColor(x, y);
         bool endpoint = game.IsEndpoint(x, y);
 
-        bgImage.color = new Color(0.12f, 0.12f, 0.12f, 0.85f);
+        if (bgImage != null)
+            bgImage.color = new Color(0.12f, 0.12f, 0.12f, 0.85f);
 
         if (cellColor == Color.clear)
         {
@@ -67,19 +71,11 @@ public class FlowFreeCell : MonoBehaviour
             shapeImage.color = cellColor;
 
             RectTransform rt = shapeImage.GetComponent<RectTransform>();
-
-            if (endpoint)
-            {
-                shapeImage.sprite = GetCircleSprite();
-                rt.sizeDelta = new Vector2(50f, 50f);
-            }
-            else
-            {
-                shapeImage.sprite = GetCircleSprite();
-                rt.sizeDelta = new Vector2(25f, 25f);
-            }
+            shapeImage.sprite = GetCircleSprite();
+            rt.sizeDelta = endpoint ? new Vector2(50f, 50f) : new Vector2(25f, 25f);
         }
     }
+
 
 
 
@@ -87,12 +83,14 @@ public class FlowFreeCell : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
-    Sprite GetCircleSprite()
+    static Sprite GetCircleSprite()
     {
+        if (cachedCircleSprite != null) return cachedCircleSprite;
+
         int size = 64;
         Texture2D tex = new Texture2D(size, size);
         float radius = size / 2f;
-        Color transparent = new Color(0, 0, 0, 0);
+        Color transparent = new Color(0f, 0f, 0f, 0f);
 
         for (int py = 0; py < size; py++)
             for (int px = 0; px < size; px++)
@@ -102,6 +100,7 @@ public class FlowFreeCell : MonoBehaviour
             }
 
         tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+        cachedCircleSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+        return cachedCircleSprite;
     }
 }

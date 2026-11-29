@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 [RequireComponent(typeof(BossHealth))]
 [RequireComponent(typeof(BossMovement))]
@@ -30,11 +29,20 @@ public class BossController : MonoBehaviour
     public BossCombat combat { get; private set; }
     public BossVFX vfx { get; private set; }
 
-    public string nextSceneName = "Scene_Epilogo";
+    public string nextSceneName = "cutscene 3";
     [HideInInspector]
     [UnityEngine.Serialization.FormerlySerializedAs("ultimoPilarNoMapa")]
     public BossPillar lastPillarOnMap;
     [HideInInspector] public float fleeCooldownTimer = 0f;
+
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private bool cutsceneStarted = false;
 
 
 
@@ -77,34 +85,31 @@ public class BossController : MonoBehaviour
         if (playerTarget == null) return;
 
         if (fleeCooldownTimer > 0f)
-        {
             fleeCooldownTimer -= Time.deltaTime;
-        }
 
         if (currentState != null)
-        {
             currentState.UpdateState(this);
-        }
 
-        if (movement != null) 
+        if (movement != null)
         {
             movement.UpdateAnimatorSpeed();
 
             if (movement.IsStuck())
             {
-                movement.StopMovement();
-
                 if (currentState is BossState_Flee)
                 {
-                    ChangeState(new BossState_Flee());
+                    movement.StopMovement();
+                    TriggerPhase(currentPhase);
                 }
                 else if (currentState is BossState_Phase1_Cautious || currentState is BossState_Phase3_Exhausted)
                 {
+                    movement.StopMovement();
                     TriggerPhase(currentPhase);
                 }
-                else if (currentState is BossState_PillarCharge)
+                else if (currentState is BossState_PillarCharge chargeState)
                 {
-                    TriggerPhase(currentPhase);
+                    movement.StopMovement();
+                    chargeState.SkipRetreat();
                 }
             }
         }
@@ -119,27 +124,20 @@ public class BossController : MonoBehaviour
     // ---------------------------------------------
     public void ChangeState(IBossState newState)
     {
-        string oldName = (currentState != null) ? currentState.GetType().Name : "Null";
-        string newName = (newState != null) ? newState.GetType().Name : "Null";
-
         if (currentState != null)
-        {
             currentState.ExitState(this);
-        }
 
         currentState = newState;
 
         if (currentState != null)
-        {
             currentState.EnterState(this);
-        }
     }
 
     public void TriggerPhase(BossPhase newPhase)
     {
         currentPhase = newPhase;
 
-        switch(currentPhase)
+        switch (currentPhase)
         {
             case BossPhase.Phase1:
                 ChangeState(new BossState_Phase1_Cautious());
@@ -163,6 +161,7 @@ public class BossController : MonoBehaviour
 
     public void OnTookDamage(int consecutiveHits)
     {
+        if (currentPhase == BossPhase.Cutscene) return;
         if (currentState is BossState_MeleeAttack || currentState is BossState_JumpAttack || currentState is BossState_PillarCharge || currentState is BossState_ReadyForCutscene)
             return;
 
@@ -174,6 +173,26 @@ public class BossController : MonoBehaviour
         }
 
         ChangeState(new BossState_Stunned());
+    }
+
+    public void ExecuteFinalCutscene()
+    {
+        if (cutsceneStarted) return;
+        cutsceneStarted = true;
+
+        currentPhase = BossPhase.Cutscene;
+        if (health != null) health.isInvulnerable = true;
+        ChangeState(null);
+        if (movement != null) movement.StopMovement();
+
+        if (anim != null)
+        {
+            int stateId = Animator.StringToHash("FinalHit");
+            if (anim.HasState(0, stateId))
+                anim.Play("FinalHit");
+        }
+
+        Invoke(nameof(LoadNextScene), 4f);
     }
 
 
@@ -200,22 +219,8 @@ public class BossController : MonoBehaviour
             lastPillarOnMap = validPillars[randomIndex];
             lastPillarOnMap.isLastPillar = true;
             lastPillarOnMap.bossAssociado = GetComponent<FinalBossAI>();
+            lastPillarOnMap.novoBossAssociado = this;
         }
-    }
-
-    public void ExecuteFinalCutscene()
-    {
-        currentPhase = BossPhase.Cutscene;
-        ChangeState(null);
-
-        if (anim != null)
-        {
-            int stateId = Animator.StringToHash("FinalHit");
-            if (anim.HasState(0, stateId))
-                anim.Play("FinalHit");
-        }
-
-        Invoke("LoadNextScene", 4f);
     }
 
     private void LoadNextScene()

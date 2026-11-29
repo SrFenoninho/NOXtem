@@ -13,16 +13,7 @@ public class LoadingManager : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [UnityEngine.Serialization.FormerlySerializedAs("Instancia")]
-    public static LoadingManager Instance;
-
     [Header("Screen Style (Customise Here)")]
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
     [Tooltip("Background texture for the loading screen")]
     [UnityEngine.Serialization.FormerlySerializedAs("texturaDoFundo")]
     public Texture backgroundTexture;
@@ -40,7 +31,16 @@ public class LoadingManager : MonoBehaviour
     public Color barBgColour = Color.black;
 
 
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    public static LoadingManager Instance;
+
     private bool isLoading = false;
+    private GameObject activeLoadingCanvas;
 
 
 
@@ -54,12 +54,26 @@ public class LoadingManager : MonoBehaviour
         if (Instance == null)
         {
             Instance = this;
+            transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
         }
         else
         {
             Destroy(gameObject);
+            return;
         }
+    }
+
+    void OnDestroy()
+    {
+        if (activeLoadingCanvas != null)
+        {
+            Destroy(activeLoadingCanvas);
+            activeLoadingCanvas = null;
+        }
+
+        if (Instance == this)
+            Instance = null;
     }
 
 
@@ -71,25 +85,33 @@ public class LoadingManager : MonoBehaviour
     // ---------------------------------------------
     public static void Carregar(string sceneName)
     {
+        if (string.IsNullOrEmpty(sceneName)) return;
+
+        Time.timeScale = 1f;
+
         if (Instance != null) Instance.LoadScene(sceneName);
-        else SceneManager.LoadScene(sceneName);
+        else if (Application.CanStreamedLevelBeLoaded(sceneName)) SceneManager.LoadScene(sceneName);
     }
 
     public static void Carregar(int sceneIndex)
     {
+        if (sceneIndex < 0 || sceneIndex >= SceneManager.sceneCountInBuildSettings) return;
+
+        Time.timeScale = 1f;
+
         if (Instance != null) Instance.LoadScene(sceneIndex);
         else SceneManager.LoadScene(sceneIndex);
     }
 
     public void LoadScene(string sceneName)
     {
-        if (isLoading) return;
+        if (isLoading || string.IsNullOrEmpty(sceneName)) return;
         StartCoroutine(LoadingRoutine(sceneName, -1));
     }
 
     public void LoadScene(int sceneIndex)
     {
-        if (isLoading) return;
+        if (isLoading || sceneIndex < 0 || sceneIndex >= SceneManager.sceneCountInBuildSettings) return;
         StartCoroutine(LoadingRoutine(null, sceneIndex));
     }
 
@@ -103,8 +125,10 @@ public class LoadingManager : MonoBehaviour
     private IEnumerator LoadingRoutine(string sceneName, int sceneIndex)
     {
         isLoading = true;
+        Time.timeScale = 1f;
 
         GameObject canvasObj = new GameObject("Canvas_De_Loading_Automatico");
+        activeLoadingCanvas = canvasObj;
         DontDestroyOnLoad(canvasObj);
 
         Canvas canvas = canvasObj.AddComponent<Canvas>();
@@ -160,13 +184,8 @@ public class LoadingManager : MonoBehaviour
         Image barFillUI = barFillObj.AddComponent<Image>();
         barFillUI.color = barColour;
 
-        barFillUI.type = Image.Type.Filled;
-        barFillUI.fillMethod = Image.FillMethod.Horizontal;
-        barFillUI.fillOrigin = (int)Image.OriginHorizontal.Left;
-        barFillUI.fillAmount = 0f;
-
         barFillUI.rectTransform.anchorMin = Vector2.zero;
-        barFillUI.rectTransform.anchorMax = Vector2.one;
+        barFillUI.rectTransform.anchorMax = new Vector2(0f, 1f);
         barFillUI.rectTransform.offsetMin = Vector2.zero;
         barFillUI.rectTransform.offsetMax = Vector2.zero;
 
@@ -182,14 +201,16 @@ public class LoadingManager : MonoBehaviour
         }
         catch (System.Exception e)
         {
+            Debug.LogError($"Failed to load scene: {e.Message}");
         }
 
         if (op == null)
         {
             textUI.text = "ERROR: SCENE NOT FOUND!";
             textUI.color = Color.red;
-            yield return new WaitForSeconds(3f);
+            yield return new WaitForSecondsRealtime(3f);
             Destroy(canvasObj);
+            activeLoadingCanvas = null;
             isLoading = false;
             yield break;
         }
@@ -199,7 +220,7 @@ public class LoadingManager : MonoBehaviour
         while (!op.isDone)
         {
             float progress = Mathf.Clamp01(op.progress / 0.9f);
-            barFillUI.fillAmount = progress;
+            barFillUI.rectTransform.anchorMax = new Vector2(progress, 1f);
 
             if (op.progress >= 0.9f)
                 op.allowSceneActivation = true;
@@ -208,6 +229,7 @@ public class LoadingManager : MonoBehaviour
         }
 
         Destroy(canvasObj);
+        activeLoadingCanvas = null;
         isLoading = false;
     }
 }

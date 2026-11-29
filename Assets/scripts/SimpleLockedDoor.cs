@@ -27,7 +27,7 @@ public class SimpleLockedDoor : MonoBehaviour
     // ---------------------------------------------
     //  UNITY
     // ---------------------------------------------
-    void Start()
+    void Awake()
     {
         rb = GetComponent<Rigidbody>();
         if (rb != null)
@@ -47,8 +47,10 @@ public class SimpleLockedDoor : MonoBehaviour
 
         isLocked = false;
 
+        if (rb == null)
+            rb = GetComponent<Rigidbody>();
+
         if (rb != null)
             rb.isKinematic = false;
-
     }
 }

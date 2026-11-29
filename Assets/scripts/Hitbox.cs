@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 
+[RequireComponent(typeof(Collider))]
 public class Hitbox : MonoBehaviour
 {
 
@@ -16,7 +17,7 @@ public class Hitbox : MonoBehaviour
     private float currentStunDuration;
     private string targetTag;
     private Collider myCollider;
-    private List<GameObject> enemiesHit = new List<GameObject>();
+    private HashSet<GameObject> enemiesHit = new HashSet<GameObject>();
     private PlayerComboSYS comboSystem;
 
 
@@ -29,9 +30,47 @@ public class Hitbox : MonoBehaviour
     void Awake()
     {
         myCollider = GetComponent<Collider>();
-        myCollider.enabled = false;
-        myCollider.isTrigger = true;
-        comboSystem = FindFirstObjectByType<PlayerComboSYS>();
+        if (myCollider != null)
+        {
+            myCollider.enabled = false;
+            myCollider.isTrigger = true;
+        }
+        comboSystem = FindFirstObjectByType<PlayerComboSYS>(FindObjectsInactive.Include);
+    }
+
+    void OnTriggerEnter(Collider other)
+    {
+        if (other.isTrigger || other.CompareTag("Player")) return;
+
+        EnemyAI enemy = other.GetComponentInParent<EnemyAI>();
+        if (enemy != null)
+        {
+            if (!enemiesHit.Add(enemy.gameObject)) return;
+            enemy.TakeDamage(currentDamage, currentKnockback, currentStunDuration);
+            if (comboSystem != null) comboSystem.RegisterHit();
+            return;
+        }
+
+        BossHealth bossHealthNew = other.GetComponentInParent<BossHealth>();
+        if (bossHealthNew != null)
+        {
+            if (!enemiesHit.Add(bossHealthNew.gameObject)) return;
+            bossHealthNew.TakeDamage(currentDamage);
+            if (comboSystem != null) comboSystem.RegisterHit();
+            return;
+        }
+
+        FinalBossAI boss = other.GetComponentInParent<FinalBossAI>();
+        if (boss != null)
+        {
+            if (!enemiesHit.Add(boss.gameObject)) return;
+            boss.TakeDamage(currentDamage);
+            if (comboSystem != null) comboSystem.RegisterHit();
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(targetTag) && other.CompareTag(targetTag))
+            enemiesHit.Add(other.gameObject);
     }
 
 
@@ -48,44 +87,11 @@ public class Hitbox : MonoBehaviour
         currentStunDuration = stunDuration;
         targetTag = tag;
         enemiesHit.Clear();
-        myCollider.enabled = true;
+        if (myCollider != null) myCollider.enabled = true;
     }
 
     public void DisableHitbox()
     {
-        myCollider.enabled = false;
-    }
-
-    void OnTriggerEnter(Collider other)
-    {
-        if (other.CompareTag("Player")) return;
-        if (enemiesHit.Contains(other.gameObject)) return;
-
-        EnemyAI enemy = other.GetComponentInParent<EnemyAI>();
-        FinalBossAI boss = other.GetComponentInParent<FinalBossAI>();
-        BossHealth bossHealthNew = other.GetComponentInParent<BossHealth>();
-
-        if (enemy != null)
-        {
-            enemy.TakeDamage(currentDamage, currentKnockback, currentStunDuration);
-            enemiesHit.Add(other.gameObject);
-            if (comboSystem != null) comboSystem.RegisterHit();
-        }
-        else if (bossHealthNew != null)
-        {
-            bossHealthNew.TakeDamage(currentDamage);
-            enemiesHit.Add(other.gameObject);
-            if (comboSystem != null) comboSystem.RegisterHit();
-        }
-        else if (boss != null)
-        {
-            boss.TakeDamage(currentDamage);
-            enemiesHit.Add(other.gameObject);
-            if (comboSystem != null) comboSystem.RegisterHit();
-        }
-        else if (other.CompareTag(targetTag))
-        {
-            enemiesHit.Add(other.gameObject);
-        }
+        if (myCollider != null) myCollider.enabled = false;
     }
 }

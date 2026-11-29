@@ -26,6 +26,12 @@ public class BossState_Flee : IBossState
         boss.health.isInvulnerable = false;
         boss.fleeCooldownTimer = 4.0f;
 
+        if (boss.playerTarget == null)
+        {
+            boss.TriggerPhase(boss.currentPhase);
+            return;
+        }
+
         Vector3 bestPoint = boss.transform.position;
         float maxDistance = 0f;
         bool foundPoint = false;
@@ -43,11 +49,17 @@ public class BossState_Flee : IBossState
         }
 
         if (foundPoint)
+        {
             targetFleePoint = bestPoint;
+        }
         else
         {
-            Vector3 dirAway = (boss.transform.position - boss.playerTarget.position).normalized;
+            Vector3 dirAway = boss.transform.position - boss.playerTarget.position;
+            dirAway.y = 0f;
+            dirAway = dirAway.sqrMagnitude > 0.0001f ? dirAway.normalized : -boss.transform.forward;
             targetFleePoint = boss.transform.position + dirAway * 6f;
+            if (UnityEngine.AI.NavMesh.SamplePosition(targetFleePoint, out UnityEngine.AI.NavMeshHit hit, 5f, UnityEngine.AI.NavMesh.AllAreas))
+                targetFleePoint = hit.position;
         }
 
         boss.movement.MoveTo(targetFleePoint, boss.movement.runSpeed * 1.35f);
@@ -64,7 +76,7 @@ public class BossState_Flee : IBossState
 
         UnityEngine.AI.NavMeshAgent agent = boss.movement.agent;
         bool arrivedAtDestination = agent != null && agent.enabled && agent.isOnNavMesh &&
-                               !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.8f;
+                               agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.8f;
 
         if (arrivedAtDestination || timer >= fleeTimeout)
         {

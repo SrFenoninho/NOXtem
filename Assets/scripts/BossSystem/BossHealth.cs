@@ -34,6 +34,19 @@ public class BossHealth : MonoBehaviour
 
 
     // ---------------------------------------------
+    //  UNITY
+    // ---------------------------------------------
+    private void OnDestroy()
+    {
+        if (bossHealthCanvas != null)
+            Destroy(bossHealthCanvas);
+    }
+
+
+
+
+
+    // ---------------------------------------------
     //  PUBLIC METHODS
     // ---------------------------------------------
     public void Initialize(BossController controller)
@@ -46,16 +59,28 @@ public class BossHealth : MonoBehaviour
 
     public void TakeDamage(float amount)
     {
-        if (isInvulnerable) return;
+        if (isInvulnerable || boss == null) return;
 
-        currentHealth -= amount;
+        currentHealth = Mathf.Max(0f, currentHealth - amount);
 
         if (Time.time - lastHitTime > 2.0f) consecutiveHits = 0;
         lastHitTime = Time.time;
         consecutiveHits++;
 
-        boss.OnTookDamage(consecutiveHits);
+        UpdateHealthUI();
 
+        BossController.BossPhase phaseBefore = boss.currentPhase;
+        CheckThresholds();
+
+        if (boss.currentPhase == phaseBefore)
+            boss.OnTookDamage(consecutiveHits);
+    }
+
+    public void ApplyDirectDamage(float amount)
+    {
+        if (boss == null || boss.currentPhase == BossController.BossPhase.Cutscene) return;
+
+        currentHealth = Mathf.Max(0f, currentHealth - amount);
         UpdateHealthUI();
         CheckThresholds();
     }
@@ -74,9 +99,10 @@ public class BossHealth : MonoBehaviour
     // ---------------------------------------------
     private void CheckThresholds()
     {
+        if (boss == null) return;
+
         if (currentHealth <= 25f && boss.currentPhase != BossController.BossPhase.Cutscene)
         {
-            boss.currentPhase = BossController.BossPhase.Cutscene;
             boss.ExecuteFinalCutscene();
         }
         else if (currentHealth <= 125f && boss.currentPhase == BossController.BossPhase.Phase2)

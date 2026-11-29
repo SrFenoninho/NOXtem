@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.UI;
 using TMPro;
 
 public class CodePanel : MonoBehaviour
@@ -11,8 +10,14 @@ public class CodePanel : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    [Header("Door Settings")]
+    [System.Serializable]
+    public struct CodeButton
+    {
+        public string digitValue;
+        public Collider buttonCollider;
+    }
 
+    [Header("Door Settings")]
     public SimpleLockedDoor doorToUnlock;
     public string correctCode = "1234";
 
@@ -21,21 +26,13 @@ public class CodePanel : MonoBehaviour
     public Renderer panelRenderer;
     public Texture2D unlockedTexture;
 
+    [Header("Emissive Visuals")]
+    public EmersiveTextures emersiveTextures;
+    public Color lockedEmissiveColor = Color.red;
+    public Color unlockedEmissiveColor = Color.green;
+
     [Header("Interaction")]
     public float interactDistance = 3f;
-
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
-    [System.Serializable]
-    public struct CodeButton
-    {
-        public string digitValue;
-        public Collider buttonCollider;
-    }
 
     [Header("Buttons Setup")]
     public CodeButton[] buttons;
@@ -45,7 +42,15 @@ public class CodePanel : MonoBehaviour
     public AudioClip errorSound;
     public AudioClip successSound;
 
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
     private AudioSource audioSource;
+    private Material runtimePanelMaterial;
 
     private string currentInput = "";
     private bool isUnlocked = false;
@@ -62,34 +67,75 @@ public class CodePanel : MonoBehaviour
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
 
+        if (emersiveTextures == null)
+            emersiveTextures = GetComponent<EmersiveTextures>();
+        if (emersiveTextures == null && panelRenderer != null)
+            emersiveTextures = panelRenderer.GetComponent<EmersiveTextures>();
+        if (emersiveTextures == null)
+            emersiveTextures = GetComponentInChildren<EmersiveTextures>();
+
+        if (emersiveTextures != null)
+            emersiveTextures.SetTintColor(lockedEmissiveColor);
+
         UpdateDisplay();
     }
 
     void Update()
     {
-        if (isUnlocked) return;
+        if (isUnlocked || Time.timeScale == 0f) return;
+        if (GameStateManager.Instance != null && !GameStateManager.Instance.Is(GameState.Gameplay)) return;
 
         if (Input.GetMouseButtonDown(0))
         {
-            Ray ray;
-            if (Cursor.lockState == CursorLockMode.None)
-                ray = Camera.main.ScreenPointToRay(Input.mousePosition);
-            else
-                ray = new Ray(Camera.main.transform.position, Camera.main.transform.forward);
+            Camera cam = Camera.main;
+            if (cam == null || buttons == null) return;
 
-            if (Physics.Raycast(ray, out RaycastHit hit, interactDistance))
+            Ray ray = Cursor.lockState == CursorLockMode.None
+                ? cam.ScreenPointToRay(Input.mousePosition)
+                : new Ray(cam.transform.position, cam.transform.forward);
+
+            int mask = ~LayerMask.GetMask("Player", "Ignore Raycast");
+            RaycastHit[] hits = Physics.RaycastAll(ray, interactDistance, mask, QueryTriggerInteraction.Collide);
+
+            string closestDigit = null;
+            float closestButtonDist = float.MaxValue;
+            float closestBlockerDist = float.MaxValue;
+
+            foreach (RaycastHit hit in hits)
             {
+                bool isButton = false;
                 foreach (CodeButton btn in buttons)
                 {
                     if (hit.collider == btn.buttonCollider)
                     {
-                        OnButtonPressed(btn.digitValue);
+                        isButton = true;
+                        if (hit.distance < closestButtonDist)
+                        {
+                            closestButtonDist = hit.distance;
+                            closestDigit = btn.digitValue;
+                        }
                         break;
                     }
                 }
+
+                if (!isButton && !hit.collider.isTrigger && hit.distance < closestBlockerDist)
+                    closestBlockerDist = hit.distance;
             }
+
+            if (closestDigit != null && closestButtonDist <= closestBlockerDist)
+                OnButtonPressed(closestDigit);
         }
     }
+
+    void OnDestroy()
+    {
+        if (runtimePanelMaterial != null)
+        {
+            Destroy(runtimePanelMaterial);
+            runtimePanelMaterial = null;
+        }
+    }
+
 
 
 
@@ -97,17 +143,22 @@ public class CodePanel : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
+    int CodeLength => string.IsNullOrEmpty(correctCode) ? 4 : correctCode.Length;
+
     void OnButtonPressed(string digit)
     {
+        CancelInvoke(nameof(UpdateDisplay));
+
         if (beepSound != null) audioSource.PlayOneShot(beepSound);
 
-        if (currentInput.Length < 4)
+        int targetLen = CodeLength;
+        if (currentInput.Length < targetLen)
         {
             currentInput += digit;
             UpdateDisplay();
         }
 
-        if (currentInput.Length == 4)
+        if (currentInput.Length >= targetLen)
         {
             if (currentInput == correctCode)
             {
@@ -117,27 +168,24 @@ public class CodePanel : MonoBehaviour
             {
                 if (errorSound != null) audioSource.PlayOneShot(errorSound);
                 currentInput = "";
-                Invoke("UpdateDisplay", 0.5f);
+                Invoke(nameof(UpdateDisplay), 0.5f);
             }
         }
     }
 
     void UpdateDisplay()
     {
-        if (displayText == null) return;
+        if (isUnlocked || displayText == null) return;
 
-        if (currentInput == "")
-        {
-            displayText.text = "0000";
-        }
-        else
-        {
-            displayText.text = currentInput.PadRight(4, '0');
-        }
+        int targetLen = CodeLength;
+        displayText.text = string.IsNullOrEmpty(currentInput)
+            ? new string('0', targetLen)
+            : currentInput.PadRight(targetLen, '0');
     }
 
     void UnlockPanel()
     {
+        CancelInvoke(nameof(UpdateDisplay));
         isUnlocked = true;
 
         if (successSound != null) audioSource.PlayOneShot(successSound);
@@ -149,6 +197,12 @@ public class CodePanel : MonoBehaviour
             doorToUnlock.Unlock();
 
         if (panelRenderer != null && unlockedTexture != null)
-            panelRenderer.material.mainTexture = unlockedTexture;
+        {
+            runtimePanelMaterial = panelRenderer.material;
+            runtimePanelMaterial.mainTexture = unlockedTexture;
+        }
+
+        if (emersiveTextures != null)
+            emersiveTextures.SetTintColor(unlockedEmissiveColor);
     }
 }

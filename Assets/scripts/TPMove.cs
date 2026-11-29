@@ -27,6 +27,12 @@ public class TPMove : MonoBehaviour
     [Header("Animation")]
     public Animator anim;
 
+    [Header("Audio")]
+    public AudioClip[] footstepSounds;
+    public AudioClip jumpSound;
+    public AudioClip landSound;
+    public float footstepInterval = 0.4f;
+
 
 
 
@@ -36,16 +42,10 @@ public class TPMove : MonoBehaviour
     // ---------------------------------------------
     private float gravitySuspensionEndTime = 0f;
 
-    [Header("Audio")]
-    public AudioClip[] footstepSounds;
-    public AudioClip jumpSound;
-    public AudioClip landSound;
-    public float footstepInterval = 0.4f;
-
     private CharacterController controller;
     private Vector3 moveDir;
-    private bool isGrounded;
-    private bool wasGrounded;
+    private bool isGrounded = true;
+    private bool wasGrounded = true;
     private bool jumpInput;
     private bool isJumping;
     private AudioSource audioSource;
@@ -77,6 +77,8 @@ public class TPMove : MonoBehaviour
         if (groundMask == 0)
             groundMask = ~LayerMask.GetMask("Player");
 
+        currentSpeed = speed;
+
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null)
             audioSource = gameObject.AddComponent<AudioSource>();
@@ -84,17 +86,29 @@ public class TPMove : MonoBehaviour
 
     void Update()
     {
-        if (inputBlocked) return;
-        if (playerCombat != null && (playerCombat.IsDefending || playerCombat.IsHeavyCharging)) return;
+        if (Time.timeScale == 0f || controller == null || !controller.enabled) return;
 
         wasGrounded = isGrounded;
-        isGrounded = controller.isGrounded;
+        Vector3 spherePos = new Vector3(transform.position.x,
+                                        transform.position.y + controller.radius,
+                                        transform.position.z);
+        bool sphereGrounded = Physics.CheckSphere(spherePos, controller.radius + groundDistance, groundMask, QueryTriggerInteraction.Ignore);
+        isGrounded = controller.isGrounded || (sphereGrounded && moveDir.y <= 0f);
+
+        if (isGrounded && moveDir.y <= 0f)
+            isJumping = false;
 
         if (isGrounded && !wasGrounded)
         {
-            isJumping = false;
             if (landSound != null)
                 audioSource.PlayOneShot(landSound);
+        }
+
+        bool movementDisabled = inputBlocked || (playerCombat != null && (playerCombat.IsDefending || playerCombat.IsHeavyCharging));
+        if (movementDisabled)
+        {
+            jumpInput = false;
+            return;
         }
 
         if (Input.GetButtonDown("Jump") && isGrounded && !isJumping)
@@ -103,35 +117,57 @@ public class TPMove : MonoBehaviour
             if (jumpSound != null)
                 audioSource.PlayOneShot(jumpSound);
         }
-
-        if (Time.time < attackImpulseEndTime)
-        {
-            controller.Move(attackImpulseDir * attackImpulseForce * Time.deltaTime);
-        }
     }
 
     void FixedUpdate()
     {
-        if (inputBlocked) return;
-        if (playerCombat != null && (playerCombat.IsDefending || playerCombat.IsHeavyCharging)) return;
+        if (controller == null || !controller.enabled) return;
+
+        bool movementDisabled = inputBlocked || (playerCombat != null && (playerCombat.IsDefending || playerCombat.IsHeavyCharging));
+
+        Vector3 impulseVel = Time.time < attackImpulseEndTime
+            ? attackImpulseDir * attackImpulseForce
+            : Vector3.zero;
+
+        if (movementDisabled)
+        {
+            jumpInput = false;
+            moveDir.x = 0f;
+            moveDir.z = 0f;
+            ApplyGravity();
+
+            if (anim != null)
+            {
+                anim.SetBool("isGrounded", isGrounded);
+                anim.SetFloat("Speed", 0f);
+            }
+
+            controller.Move((moveDir + impulseVel) * Time.fixedDeltaTime);
+            return;
+        }
+
+        Camera mainCam = Camera.main;
+        if (mainCam == null) return;
 
         float h = Input.GetAxisRaw("Horizontal");
         float v = Input.GetAxisRaw("Vertical");
         bool isSprinting = Input.GetKey(KeyCode.LeftShift);
 
-        Transform cam = Camera.main.transform;
+        Transform cam = mainCam.transform;
         Vector3 forward = cam.forward;
         Vector3 right = cam.right;
         forward.y = 0f;
         right.y = 0f;
-        forward.Normalize();
-        right.Normalize();
+        if (forward.sqrMagnitude > 0.0001f) forward.Normalize();
+        if (right.sqrMagnitude > 0.0001f) right.Normalize();
 
         Vector3 inputDir = (forward * v) + (right * h);
         if (inputDir.magnitude > 1f)
             inputDir.Normalize();
 
-        if (inputDir.magnitude > 0.1f)
+        bool movementLocked = playerCombat != null && playerCombat.IsMovementLocked;
+
+        if (!movementLocked && inputDir.magnitude > 0.1f)
         {
             Quaternion targetRotation = Quaternion.LookRotation(inputDir);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * Time.fixedDeltaTime);
@@ -144,7 +180,8 @@ public class TPMove : MonoBehaviour
 
             if (jumpInput)
             {
-                moveDir.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                float g = Mathf.Abs(gravity) > 0.01f ? Mathf.Abs(gravity) : Mathf.Abs(Physics.gravity.y);
+                moveDir.y = Mathf.Sqrt(Mathf.Max(0f, jumpHeight * 2f * g));
                 jumpInput = false;
                 isJumping = true;
                 if (anim != null) anim.SetTrigger("doJump");
@@ -152,28 +189,16 @@ public class TPMove : MonoBehaviour
         }
         else
         {
-            if (Time.time < gravitySuspensionEndTime)
-            {
-                moveDir += Physics.gravity * (gravityMultiplier * 0.1f) * Time.fixedDeltaTime;
-
-                if (moveDir.y < 0) moveDir.y = Mathf.Max(moveDir.y, -1f);
-            }
-            else
-            {
-                moveDir += Physics.gravity * gravityMultiplier * Time.fixedDeltaTime;
-            }
+            jumpInput = false;
+            ApplyGravity();
         }
 
         float activeSpeed = currentSpeed;
         if (playerCombat != null && playerCombat.IsAttacking && isGrounded)
-        {
             activeSpeed *= attackSpeedMultiplier;
-        }
 
-        if (playerCombat != null && playerCombat.IsMovementLocked)
-        {
+        if (movementLocked)
             activeSpeed = 0f;
-        }
 
         moveDir.x = inputDir.x * activeSpeed;
         moveDir.z = inputDir.z * activeSpeed;
@@ -181,32 +206,13 @@ public class TPMove : MonoBehaviour
         if (anim != null)
         {
             anim.SetBool("isGrounded", isGrounded);
-            float animSpeed = inputDir.magnitude * currentSpeed;
-            anim.SetFloat("Speed", animSpeed);
+            anim.SetFloat("Speed", inputDir.magnitude * activeSpeed);
         }
 
-        controller.Move(moveDir * Time.fixedDeltaTime);
+        controller.Move((moveDir + impulseVel) * Time.fixedDeltaTime);
 
-        if (isGrounded && inputDir.magnitude > 0.1f)
-            HandleFootsteps();
-    }
-
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE METHODS
-    // ---------------------------------------------
-    void HandleFootsteps()
-    {
-        if (Time.time >= nextFootstep && footstepSounds.Length > 0)
-        {
-            int randomIndex = Random.Range(0, footstepSounds.Length);
-            audioSource.PlayOneShot(footstepSounds[randomIndex]);
-            nextFootstep = Time.time + (Input.GetKey(KeyCode.LeftShift) && Input.GetAxisRaw("Vertical") > 0f
-                ? footstepInterval * 0.6f
-                : footstepInterval);
-        }
+        if (isGrounded && activeSpeed > 0.1f && inputDir.magnitude > 0.1f)
+            HandleFootsteps(isSprinting);
     }
 
 
@@ -219,10 +225,7 @@ public class TPMove : MonoBehaviour
     public void SuspendGravity(float duration)
     {
         gravitySuspensionEndTime = Time.time + duration;
-
-        if (moveDir.y > 0) moveDir.y = 0f; 
-
-        if (moveDir.y < 0) moveDir.y = 0f; 
+        moveDir.y = 0f;
     }
 
     public void AddImpulse(Vector3 direction, float force)
@@ -230,5 +233,48 @@ public class TPMove : MonoBehaviour
         attackImpulseDir = direction;
         attackImpulseForce = force;
         attackImpulseEndTime = Time.time + 0.15f;
+    }
+
+    public void ResetVelocity()
+    {
+        moveDir = Vector3.zero;
+        attackImpulseEndTime = 0f;
+        jumpInput = false;
+        isJumping = false;
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE METHODS
+    // ---------------------------------------------
+    void ApplyGravity()
+    {
+        if (isGrounded)
+        {
+            moveDir.y = -stickToGroundForce;
+        }
+        else if (Time.time < gravitySuspensionEndTime)
+        {
+            moveDir += Physics.gravity * (gravityMultiplier * 0.1f) * Time.fixedDeltaTime;
+            if (moveDir.y < 0f) moveDir.y = Mathf.Max(moveDir.y, -1f);
+        }
+        else
+        {
+            moveDir += Physics.gravity * gravityMultiplier * Time.fixedDeltaTime;
+        }
+    }
+
+    void HandleFootsteps(bool isSprinting)
+    {
+        if (Time.time >= nextFootstep && footstepSounds != null && footstepSounds.Length > 0)
+        {
+            int randomIndex = Random.Range(0, footstepSounds.Length);
+            AudioClip clip = footstepSounds[randomIndex];
+            if (clip != null) audioSource.PlayOneShot(clip);
+            nextFootstep = Time.time + (isSprinting ? footstepInterval * 0.6f : footstepInterval);
+        }
     }
 }

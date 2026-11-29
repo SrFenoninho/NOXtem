@@ -11,21 +11,19 @@ public class ObjectiveManager : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    public static ObjectiveManager Instance { get; private set; }
-
-    [Header("Objetivo Inicial")]
-    [TextArea] public string initialObjective = "Objetivo: Liga os geradores.";
+    [Header("Initial Objective")]
+    [TextArea] public string initialObjective = "Objective: Turn on the generators.";
     public float initialDelay = 10f;
 
-    [Header("Painel de Notificacao (canto inferior)")]
+    [Header("Notification Panel (bottom corner)")]
     public GameObject notificationPanel;
     public TMP_Text notificationText;
 
-    [Header("Painel Completo (centro do ecra - TAB)")]
+    [Header("Full Panel (center screen - TAB)")]
     public GameObject fullPanel;
     public TMP_Text fullText;
 
-    [Header("Duracao")]
+    [Header("Duration")]
     public float notificationDuration = 5f;
     public float fadeDuration = 0.5f;
 
@@ -39,14 +37,18 @@ public class ObjectiveManager : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
+    public static ObjectiveManager Instance { get; private set; }
+
     private string currentObjective = "";
     private bool fullPanelOpen = false;
     private Coroutine notificationCoroutine;
+    private Coroutine initialObjectiveCoroutine;
     private AudioSource audioSource;
     private CanvasGroup notificationCanvasGroup;
 
     private TPMove tpMove;
     private FPMove fpMove;
+    private OrbitCam orbitCam;
 
 
 
@@ -57,12 +59,16 @@ public class ObjectiveManager : MonoBehaviour
     // ---------------------------------------------
     void Awake()
     {
-        if (Instance == null) Instance = this;
-        else { Destroy(gameObject); return; }
-    }
+        if (Instance == null)
+        {
+            Instance = this;
+        }
+        else
+        {
+            Destroy(gameObject);
+            return;
+        }
 
-    void Start()
-    {
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null)
             audioSource = gameObject.AddComponent<AudioSource>();
@@ -73,40 +79,50 @@ public class ObjectiveManager : MonoBehaviour
             if (notificationCanvasGroup == null)
                 notificationCanvasGroup = notificationPanel.AddComponent<CanvasGroup>();
         }
+    }
 
+    void Start()
+    {
         tpMove = FindAnyObjectByType<TPMove>();
         fpMove = FindAnyObjectByType<FPMove>();
+        orbitCam = FindAnyObjectByType<OrbitCam>();
 
-        if (notificationPanel != null) notificationPanel.SetActive(false);
-        if (fullPanel != null) fullPanel.SetActive(false);
+        if (notificationPanel != null && notificationCoroutine == null)
+            notificationPanel.SetActive(false);
 
-        StartCoroutine(ShowInitialObjective());
+        if (fullPanel != null)
+            fullPanel.SetActive(false);
+
+        if (!string.IsNullOrEmpty(initialObjective))
+            initialObjectiveCoroutine = StartCoroutine(ShowInitialObjective());
     }
 
     void Update()
     {
         if (Input.GetKeyDown(KeyCode.Tab))
         {
-            if (!fullPanelOpen && GameStateManager.Instance != null && !GameStateManager.Instance.Is(GameState.Gameplay))
-                return;
-
             if (fullPanelOpen)
-                CloseFullPanel();
+            {
+                if (GameStateManager.Instance == null || GameStateManager.Instance.Is(GameState.Paused))
+                    CloseFullPanel();
+            }
             else
+            {
+                if (GameStateManager.Instance != null && !GameStateManager.Instance.Is(GameState.Gameplay))
+                    return;
+
                 OpenFullPanel();
+            }
         }
     }
 
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE METHODS
-    // ---------------------------------------------
-    IEnumerator ShowInitialObjective()
+    void OnDestroy()
     {
-        yield return new WaitForSeconds(initialDelay);
-        ShowObjective(initialObjective);
+        if (fullPanelOpen)
+            CloseFullPanel();
+
+        if (Instance == this)
+            Instance = null;
     }
 
 
@@ -118,44 +134,83 @@ public class ObjectiveManager : MonoBehaviour
     // ---------------------------------------------
     public void ShowObjective(string text)
     {
+        if (string.IsNullOrEmpty(text)) return;
+
+        if (initialObjectiveCoroutine != null)
+        {
+            StopCoroutine(initialObjectiveCoroutine);
+            initialObjectiveCoroutine = null;
+        }
+
         currentObjective = text;
 
         if (fullText != null)
             fullText.text = currentObjective;
 
-        if (objectiveSound != null)
+        if (objectiveSound != null && audioSource != null)
             audioSource.PlayOneShot(objectiveSound);
 
-        ShowNotification();
+        ShowNotification(currentObjective, notificationDuration);
     }
 
-    void ShowNotification()
+    public void ShowHint(string text, float duration = -1f)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+
+        float displayDuration = duration > 0f ? duration : notificationDuration;
+        ShowNotification(text, displayDuration);
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE METHODS
+    // ---------------------------------------------
+    IEnumerator ShowInitialObjective()
+    {
+        yield return new WaitForSeconds(initialDelay);
+        initialObjectiveCoroutine = null;
+
+        if (string.IsNullOrEmpty(currentObjective))
+            ShowObjective(initialObjective);
+    }
+
+    void ShowNotification(string message, float duration)
     {
         if (notificationPanel == null || notificationText == null) return;
 
         if (notificationCoroutine != null)
             StopCoroutine(notificationCoroutine);
 
-        notificationCoroutine = StartCoroutine(NotificationRoutine());
+        notificationCoroutine = StartCoroutine(NotificationRoutine(message, duration));
     }
 
-    IEnumerator NotificationRoutine()
+    IEnumerator NotificationRoutine(string message, float duration)
     {
-        notificationText.text = currentObjective;
+        notificationText.text = message;
         notificationPanel.SetActive(true);
 
-        yield return StartCoroutine(FadeCanvasGroup(notificationCanvasGroup, 0f, 1f, fadeDuration));
+        yield return FadeCanvasGroup(notificationCanvasGroup, 0f, 1f, fadeDuration);
 
-        yield return new WaitForSeconds(notificationDuration);
+        yield return new WaitForSeconds(duration);
 
-        yield return StartCoroutine(FadeCanvasGroup(notificationCanvasGroup, 1f, 0f, fadeDuration));
+        yield return FadeCanvasGroup(notificationCanvasGroup, 1f, 0f, fadeDuration);
 
         notificationPanel.SetActive(false);
+        notificationCoroutine = null;
     }
 
     IEnumerator FadeCanvasGroup(CanvasGroup cg, float from, float to, float duration)
     {
         if (cg == null) yield break;
+
+        if (duration <= 0f)
+        {
+            cg.alpha = to;
+            yield break;
+        }
 
         float elapsed = 0f;
         while (elapsed < duration)
@@ -173,8 +228,11 @@ public class ObjectiveManager : MonoBehaviour
         if (string.IsNullOrEmpty(currentObjective)) return;
 
         fullPanelOpen = true;
-        fullText.text = currentObjective;
+        if (fullText != null)
+            fullText.text = currentObjective;
         fullPanel.SetActive(true);
+
+        GameStateManager.Instance?.PushState(GameState.Paused);
 
         if (notificationCoroutine != null)
         {
@@ -192,11 +250,14 @@ public class ObjectiveManager : MonoBehaviour
 
     void CloseFullPanel()
     {
+        if (!fullPanelOpen) return;
+
         fullPanelOpen = false;
         if (fullPanel != null)
             fullPanel.SetActive(false);
 
         SetMovementBlocked(false);
+        GameStateManager.Instance?.PopState(GameState.Paused);
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -205,6 +266,11 @@ public class ObjectiveManager : MonoBehaviour
     void SetMovementBlocked(bool blocked)
     {
         if (tpMove != null) tpMove.inputBlocked = blocked;
-        if (fpMove != null) fpMove.inputBlocked = blocked;
+        if (fpMove != null)
+        {
+            fpMove.inputBlocked = blocked;
+            fpMove.cameraBlocked = blocked;
+        }
+        if (orbitCam != null) orbitCam.enabled = !blocked;
     }
 }

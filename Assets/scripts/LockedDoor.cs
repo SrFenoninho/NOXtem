@@ -15,7 +15,7 @@ public class LockedDoor : MonoBehaviour
     public string requiredKeyID = "Door";
     public bool isLocked = true;
 
-    [Header("audio")]
+    [Header("Audio")]
     public AudioClip lockedSound;
     public AudioClip unlockedSound;
 
@@ -45,9 +45,72 @@ public class LockedDoor : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
         if (rb != null) rb.isKinematic = isLocked;
+        hasPlayedUnlockedSound = !isLocked;
 
         InitializeGlow();
     }
+
+    void OnTriggerEnter(Collider other)
+    {
+        if (!other.CompareTag("Player")) return;
+
+        if (isLocked)
+        {
+            PlayerKeys playerKeys = other.GetComponentInParent<PlayerKeys>();
+            if (playerKeys != null && playerKeys.HasKey(requiredKeyID))
+            {
+                isLocked = false;
+                if (rb != null) rb.isKinematic = false;
+
+                if (doorGlow != null && enableGlowWhenKeyAvailable)
+                    doorGlow.DisableGlow();
+
+                if (messageText != null)
+                {
+                    CancelInvoke(nameof(ClearMessage));
+                    messageText.text = "A door is unlocked";
+                    Invoke(nameof(ClearMessage), 2f);
+                }
+
+                if (!hasPlayedUnlockedSound && unlockedSound != null)
+                {
+                    AudioSource.PlayClipAtPoint(unlockedSound, transform.position);
+                    hasPlayedUnlockedSound = true;
+                }
+            }
+            else
+            {
+                if (messageText != null)
+                {
+                    CancelInvoke(nameof(ClearMessage));
+                    messageText.text = $"You need a {requiredKeyID} key";
+                    Invoke(nameof(ClearMessage), 2f);
+                }
+
+                if (lockedSound != null)
+                    AudioSource.PlayClipAtPoint(lockedSound, transform.position);
+            }
+        }
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public void OnKeyPickedUp(string keyName)
+    {
+        if (!isLocked) return;
+
+        if (keyName == requiredKeyID && doorGlow != null && enableGlowWhenKeyAvailable && !hasGlowedThisRun)
+        {
+            doorGlow.EnableGlow();
+            hasGlowedThisRun = true;
+        }
+    }
+
 
 
 
@@ -64,75 +127,9 @@ public class LockedDoor : MonoBehaviour
         {
             doorGlow = gameObject.AddComponent<GlowEmitter>();
             doorGlow.glowColor = Color.white;
-            doorGlow.enableGlow = false;
         }
 
         doorGlow.DisableGlow();
-    }
-
-
-
-
-
-    // ---------------------------------------------
-    //  PUBLIC METHODS
-    // ---------------------------------------------
-    public void OnKeyPickedUp(string keyName)
-    {
-        if (keyName == requiredKeyID && doorGlow != null && enableGlowWhenKeyAvailable && !hasGlowedThisRun)
-        {
-            doorGlow.EnableGlow();
-            hasGlowedThisRun = true;
-        }
-    }
-
-    public void OnTriggerEnter(Collider other)
-    {
-        if (other.CompareTag("Player"))
-        {
-            if (isLocked)
-            {
-                PlayerKeys playerKeys = other.GetComponent<PlayerKeys>();
-                if (playerKeys != null && playerKeys.HasKey(requiredKeyID))
-                {
-                    isLocked = false;
-                    if (rb != null) rb.isKinematic = false;
-
-                    if (doorGlow != null && enableGlowWhenKeyAvailable)
-                    {
-                        doorGlow.DisableGlow();
-                    }
-
-                    if (messageText != null) messageText.text = "A door is unlocked";
-
-                    if (!hasPlayedUnlockedSound && unlockedSound != null)
-                    {
-                        AudioSource.PlayClipAtPoint(unlockedSound, transform.position);
-                        hasPlayedUnlockedSound = true;
-                    }
-                }
-                else
-                {
-                    if (messageText != null) messageText.text = $"You need a {requiredKeyID} key";
-
-                    if (lockedSound != null)
-                    {
-                        AudioSource.PlayClipAtPoint(lockedSound, transform.position);
-                    }
-                }
-            }
-            else
-            {
-                if (!hasPlayedUnlockedSound && unlockedSound != null)
-                {
-                    AudioSource.PlayClipAtPoint(unlockedSound, transform.position);
-                    hasPlayedUnlockedSound = true;
-                }
-            }
-
-            CancelInvoke(nameof(ClearMessage));
-            Invoke(nameof(ClearMessage), 2f);
-        }
     }
 
     void ClearMessage()

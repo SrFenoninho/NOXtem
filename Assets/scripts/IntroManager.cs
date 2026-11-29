@@ -12,16 +12,7 @@ public class IntroManager : MonoBehaviour
     //  INSPECTOR
     // ---------------------------------------------
     [Header("Audio")]
-
     public AudioClip introAudio;
-
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
-    private AudioSource audioSource;
 
     [Header("Fade")]
     public Image fadeImage;
@@ -30,9 +21,19 @@ public class IntroManager : MonoBehaviour
     [Header("Timings")]
     public float moveUnlockTime = 6f;
 
-    [Header("Referencias")]
+    [Header("References")]
     public FPMove playerMovement;
     public Lighter lighter;
+
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private AudioSource audioSource;
+    private bool introActive = false;
 
 
 
@@ -43,13 +44,20 @@ public class IntroManager : MonoBehaviour
     // ---------------------------------------------
     void Start()
     {
-        audioSource = GetComponent<AudioSource>() ?? gameObject.AddComponent<AudioSource>();
+        audioSource = GetComponent<AudioSource>();
+        if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
 
-        if (fadeImage != null) SetAlpha(1f);
+        if (fadeImage != null)
+        {
+            fadeImage.gameObject.SetActive(true);
+            fadeImage.raycastTarget = false;
+            SetAlpha(1f);
+        }
 
         if (playerMovement != null) playerMovement.inputBlocked = true;
         if (lighter != null) lighter.inputBlocked = true;
 
+        introActive = true;
         GameStateManager.Instance?.PushState(GameState.Cutscene);
 
         if (introAudio != null)
@@ -57,6 +65,18 @@ public class IntroManager : MonoBehaviour
 
         StartCoroutine(IntroSequence());
     }
+
+    void OnDestroy()
+    {
+        if (introActive)
+        {
+            introActive = false;
+            if (playerMovement != null) playerMovement.inputBlocked = false;
+            if (lighter != null) lighter.inputBlocked = false;
+            GameStateManager.Instance?.PopState(GameState.Cutscene);
+        }
+    }
+
 
 
 
@@ -70,21 +90,25 @@ public class IntroManager : MonoBehaviour
 
         yield return new WaitForSeconds(moveUnlockTime);
 
+        introActive = false;
         if (playerMovement != null) playerMovement.inputBlocked = false;
         if (lighter != null) lighter.inputBlocked = false;
         if (lighter != null) lighter.ForceLight(true);
 
-        GameStateManager.Instance?.PopState();
+        GameStateManager.Instance?.PopState(GameState.Cutscene);
     }
 
     IEnumerator FadeIn()
     {
-        float elapsed = 0f;
-        while (elapsed < fadeDuration)
+        if (fadeDuration > 0f)
         {
-            elapsed += Time.deltaTime;
-            SetAlpha(1f - Mathf.Clamp01(elapsed / fadeDuration));
-            yield return null;
+            float elapsed = 0f;
+            while (elapsed < fadeDuration)
+            {
+                elapsed += Time.deltaTime;
+                SetAlpha(1f - Mathf.Clamp01(elapsed / fadeDuration));
+                yield return null;
+            }
         }
         SetAlpha(0f);
         if (fadeImage != null) fadeImage.gameObject.SetActive(false);

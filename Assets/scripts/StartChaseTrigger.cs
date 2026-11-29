@@ -23,7 +23,7 @@ public class StartChaseTrigger : MonoBehaviour
     {
         if (other.CompareTag("Player"))
         {
-            monster.StartChasing();
+            if (monster != null) monster.StartChasing();
             gameObject.SetActive(false);
         }
     }

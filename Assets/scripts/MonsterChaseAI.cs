@@ -36,16 +36,50 @@ public class MonsterChaseAI : MonoBehaviour
     // ---------------------------------------------
     void Update()
     {
-        if (!chasing) return;
+        if (!chasing || player == null) return;
 
-        Vector3 direction = (player.position - transform.position).normalized;
-        transform.position += direction * speed * Time.deltaTime;
-        transform.LookAt(transform.position - (player.position - transform.position));
+        Vector3 direction = player.position - transform.position;
+        direction.y = 0f;
+        if (direction.sqrMagnitude > 0.0001f)
+        {
+            direction.Normalize();
+            transform.position += direction * speed * Time.deltaTime;
+            transform.LookAt(transform.position - direction);
+        }
 
         if (playerInZone && Time.time >= nextAttack && playerHealth != null)
         {
             playerHealth.TakeDamage(attackDamage, transform.position);
             nextAttack = Time.time + attackInterval;
+        }
+    }
+
+    void OnTriggerEnter(Collider other)
+    {
+        if (other.CompareTag("Player"))
+        {
+            playerHealth = other.GetComponentInParent<PlayerHealth>();
+            if (playerHealth != null)
+                playerInZone = true;
+        }
+    }
+
+    void OnTriggerStay(Collider other)
+    {
+        if (other.CompareTag("Player") && playerHealth == null)
+        {
+            playerHealth = other.GetComponentInParent<PlayerHealth>();
+            if (playerHealth != null)
+                playerInZone = true;
+        }
+    }
+
+    void OnTriggerExit(Collider other)
+    {
+        if (other.CompareTag("Player"))
+        {
+            playerInZone = false;
+            playerHealth = null;
         }
     }
 
@@ -59,33 +93,5 @@ public class MonsterChaseAI : MonoBehaviour
     public void StartChasing()
     {
         chasing = true;
-    }
-
-    void OnTriggerEnter(Collider other)
-    {
-        if (other.CompareTag("Player"))
-        {
-            playerHealth = other.GetComponent<PlayerHealth>();
-            if (playerHealth != null)
-                playerInZone = true;
-        }
-    }
-
-    void OnTriggerStay(Collider other)
-    {
-        if (other.CompareTag("Player") && playerHealth == null)
-        {
-            playerHealth = other.GetComponent<PlayerHealth>();
-            playerInZone = true;
-        }
-    }
-
-    void OnTriggerExit(Collider other)
-    {
-        if (other.CompareTag("Player"))
-        {
-            playerInZone = false;
-            playerHealth = null;
-        }
     }
 }

@@ -83,6 +83,7 @@ public class PlayerCombat : MonoBehaviour
     private TPMove tpMove;
     private PlayerComboSYS comboSystem;
     private Coroutine currentAttackRoutine;
+    private Coroutine currentHitboxRoutine;
 
 
 
@@ -100,6 +101,15 @@ public class PlayerCombat : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale == 0f) return;
+        if (GameStateManager.Instance != null && !GameStateManager.Instance.Is(GameState.Gameplay)) return;
+        if (tpMove != null && tpMove.inputBlocked)
+        {
+            EndDefenseIfActive();
+            isHoldingHeavy = false;
+            return;
+        }
+
         HandleDefense();
 
         if (isDefending) return;
@@ -110,9 +120,7 @@ public class PlayerCombat : MonoBehaviour
             {
                 airAttackCount = 0;
                 if (comboStep >= 30)
-                {
                     CancelAttack();
-                }
             }
             wasGrounded = tpMove.IsGrounded;
         }
@@ -140,16 +148,63 @@ public class PlayerCombat : MonoBehaviour
         }
     }
 
+    void OnDisable()
+    {
+        CancelAttack();
+        isHoldingHeavy = false;
+        EndDefenseIfActive();
+    }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public void CancelAttack()
+    {
+        if (currentAttackRoutine != null)
+        {
+            StopCoroutine(currentAttackRoutine);
+            currentAttackRoutine = null;
+        }
+        if (currentHitboxRoutine != null)
+        {
+            StopCoroutine(currentHitboxRoutine);
+            currentHitboxRoutine = null;
+        }
+        if (attackHitbox != null) attackHitbox.DisableHitbox();
+        isHoldingHeavy = false;
+        ResetComboState();
+    }
+
+    public void OnHitLanded()
+    {
+        if (comboSystem != null)
+            comboSystem.RegisterHit();
+    }
+
+
 
 
 
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
+    void EndDefenseIfActive()
+    {
+        if (!isDefending) return;
+        isDefending = false;
+        if (defenseHitbox != null) defenseHitbox.DeactivateDefense();
+        if (anim != null) anim.SetBool("isBlocking", false);
+    }
+
     void HandleDefense()
     {
         bool wasDefending = isDefending;
-        isDefending = Input.GetKey(defenseKey) && tpMove.IsGrounded;
+        bool grounded = tpMove == null || tpMove.IsGrounded;
+        isDefending = Input.GetKey(defenseKey) && grounded;
 
         if (isDefending && !wasDefending)
         {
@@ -167,7 +222,8 @@ public class PlayerCombat : MonoBehaviour
 
     void RegisterInput(int attackType)
     {
-        if (tpMove != null && !tpMove.IsGrounded) return;
+        bool grounded = tpMove == null || tpMove.IsGrounded;
+        if (!grounded && airAttackCount >= 4) return;
 
         if (canAttack)
         {
@@ -182,6 +238,13 @@ public class PlayerCombat : MonoBehaviour
 
     void ExecuteAttack(int attackType)
     {
+        bool grounded = tpMove == null || tpMove.IsGrounded;
+        if (!grounded && airAttackCount >= 4)
+        {
+            ResetComboState();
+            return;
+        }
+
         canAttack = false;
         comboWindowOpen = false;
         inputBuffered = false;
@@ -201,13 +264,11 @@ public class PlayerCombat : MonoBehaviour
             comboStep = 40;
         }
 
-        if (!tpMove.IsGrounded)
+        if (!grounded)
         {
-            if (airAttackCount >= 4) return;
-
             comboStep = 30;
             airAttackCount++;
-            tpMove.SuspendGravity(0.8f);
+            if (tpMove != null) tpMove.SuspendGravity(0.8f);
         }
 
         if (anim != null)
@@ -215,9 +276,9 @@ public class PlayerCombat : MonoBehaviour
             anim.SetInteger("comboStep", comboStep);
 
             if (comboStep >= 10 && comboStep <= 11 || comboStep == 40)
-                anim.speed = heavyAttackAnimSpeed;
+                anim.speed = Mathf.Max(0.01f, heavyAttackAnimSpeed);
             else
-                anim.speed = lightAttackAnimSpeed;
+                anim.speed = Mathf.Max(0.01f, lightAttackAnimSpeed);
 
             anim.SetTrigger("doAttack");
         }
@@ -264,21 +325,42 @@ public class PlayerCombat : MonoBehaviour
         }
 
         if (comboStep >= 10 && comboStep <= 11)
-        {
             movementLockEndTime = Time.time + 1.5f;
+
+        if (impulse > 0f && tpMove != null && tpMove.IsGrounded)
+            tpMove.AddImpulse(transform.forward, impulse);
+
+        float currentAnimSpeed = Mathf.Max(0.01f, (comboStep >= 10 && comboStep <= 11 || comboStep == 40) ? heavyAttackAnimSpeed : lightAttackAnimSpeed);
+
+        if (currentHitboxRoutine != null)
+        {
+            StopCoroutine(currentHitboxRoutine);
+            if (attackHitbox != null) attackHitbox.DisableHitbox();
         }
+        currentHitboxRoutine = StartCoroutine(HitboxRoutine(damage, knockback, stun, delay, duration, currentAnimSpeed));
 
-        if (impulse > 0 && tpMove.IsGrounded) tpMove.AddImpulse(transform.forward, impulse);
-
-        float currentAnimSpeed = (comboStep >= 10 && comboStep <= 11 || comboStep == 40) ? heavyAttackAnimSpeed : lightAttackAnimSpeed;
-
-        StartCoroutine(HitboxRoutine(damage, knockback, stun, delay, duration, currentAnimSpeed));
+        int prevStateHash = anim != null ? anim.GetCurrentAnimatorStateInfo(0).fullPathHash : 0;
+        float waitStart = Time.time;
+        float maxAttackTime = Mathf.Max(2.5f, (delay + duration) / currentAnimSpeed + 1.0f);
 
         yield return new WaitForSeconds(0.1f);
 
-        while (anim != null)
+        while (anim != null && Time.time - waitStart < maxAttackTime)
         {
-            float animProgress = anim.GetCurrentAnimatorStateInfo(0).normalizedTime;
+            if (anim.IsInTransition(0))
+            {
+                yield return null;
+                continue;
+            }
+
+            AnimatorStateInfo stateInfo = anim.GetCurrentAnimatorStateInfo(0);
+            if (stateInfo.fullPathHash == prevStateHash && stateInfo.loop)
+            {
+                yield return null;
+                continue;
+            }
+
+            float animProgress = stateInfo.normalizedTime;
 
             if (animProgress >= 0.6f)
             {
@@ -291,13 +373,12 @@ public class PlayerCombat : MonoBehaviour
             }
 
             if (animProgress >= 0.95f)
-            {
                 break;
-            }
 
             yield return null;
         }
 
+        currentAttackRoutine = null;
         ResetComboState();
     }
 
@@ -307,20 +388,7 @@ public class PlayerCombat : MonoBehaviour
         if (attackHitbox != null) attackHitbox.EnableHitbox(damage, enemyTag, this, knockback, stun);
         yield return new WaitForSeconds(duration / animSpeed);
         if (attackHitbox != null) attackHitbox.DisableHitbox();
-    }
-
-
-
-
-
-    // ---------------------------------------------
-    //  PUBLIC METHODS
-    // ---------------------------------------------
-    public void CancelAttack()
-    {
-        if (currentAttackRoutine != null) StopCoroutine(currentAttackRoutine);
-        if (attackHitbox != null) attackHitbox.DisableHitbox();
-        ResetComboState();
+        currentHitboxRoutine = null;
     }
 
     void ResetComboState()
@@ -329,16 +397,12 @@ public class PlayerCombat : MonoBehaviour
         canAttack = true;
         comboWindowOpen = false;
         inputBuffered = false;
+        movementLockEndTime = 0f;
         if (anim != null)
         {
+            anim.ResetTrigger("doAttack");
             anim.SetInteger("comboStep", 0);
             anim.speed = 1f;
         }
-    }
-
-    public void OnHitLanded()
-    {
-        if (comboSystem != null)
-            comboSystem.RegisterHit();
     }
 }

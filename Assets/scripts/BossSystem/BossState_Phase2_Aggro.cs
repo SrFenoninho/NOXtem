@@ -26,7 +26,7 @@ public class BossState_Phase2_Aggro : IBossState
 
         boss.movement.MoveTo(boss.playerTarget.position, boss.movement.runSpeed);
 
-        if(dist <= 1.8f && Time.time >= boss.combat.nextAttackTime)
+        if (dist <= boss.combat.attackRange && Time.time >= boss.combat.nextAttackTime)
         {
             boss.ChangeState(new BossState_MeleeAttack());
         }

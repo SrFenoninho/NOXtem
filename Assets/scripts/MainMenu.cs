@@ -11,39 +11,11 @@ public class MainMenu : MonoBehaviour
 
 
     // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
-    private GameObject canvasObj;
-    private GameObject mainPanel;
-    private GameObject optionsPanel;
-    private GameObject controlsPanel;
-
-    private Button continueButton;
-    private Slider sensitivitySlider;
-    private Slider volumeSlider;
-    private TextMeshProUGUI sensitivityValueText;
-    private TextMeshProUGUI volumeValueText;
-    private AudioSource menuAudioSource;
-
-
-
-
-    // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
     [Header("Visual Customisation (Optional)")]
     public Texture2D backgroundTexture;
     public TMP_FontAsset customFont;
-
-    private Color bgColour          = new Color(0.04f, 0.04f, 0.04f, 1f);
-    private Color windowColour      = new Color(0.08f, 0.08f, 0.08f, 0.95f);
-    private Color buttonNormal      = new Color(0.15f, 0.15f, 0.15f, 1f);
-    private Color buttonQuit        = new Color(0.5f,  0.1f,  0.1f,  1f);
-    private Color buttonQuality     = new Color(0.2f,  0.2f,  0.25f, 1f);
-    private Color textNormal        = Color.white;
-    private Color textDisabled      = new Color(0.4f, 0.4f, 0.4f, 1f);
-    private Color sliderBg          = new Color(0.25f, 0.25f, 0.25f, 1f);
-    private Color sliderFill        = new Color(0f,   0.5f,  1f,   1f);
 
     [Header("Tunnel Background")]
     public float tunnelRotateSpeed = 10f;
@@ -56,16 +28,49 @@ public class MainMenu : MonoBehaviour
     public Color tunnelColorB  = new Color(0.86f, 0.86f, 0.86f, 1f);
     public Color tunnelBgColor = new Color(0.96f, 0.96f, 0.96f, 1f);
 
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private GameObject canvasObj;
+    private GameObject mainPanel;
+    private GameObject optionsPanel;
+    private GameObject controlsPanel;
+
+    private Button continueButton;
+    private Slider sensitivitySlider;
+    private Slider volumeSlider;
+    private TextMeshProUGUI sensitivityValueText;
+    private TextMeshProUGUI volumeValueText;
+
+    private Color bgColour      = new Color(0.04f, 0.04f, 0.04f, 1f);
+    private Color windowColour  = new Color(0.08f, 0.08f, 0.08f, 0.95f);
+    private Color buttonNormal  = new Color(0.15f, 0.15f, 0.15f, 1f);
+    private Color buttonQuit    = new Color(0.5f,  0.1f,  0.1f,  1f);
+    private Color buttonQuality = new Color(0.2f,  0.2f,  0.25f, 1f);
+    private Color textNormal    = Color.white;
+    private Color textDisabled  = new Color(0.4f, 0.4f, 0.4f, 1f);
+    private Color sliderBg      = new Color(0.25f, 0.25f, 0.25f, 1f);
+    private Color sliderFill    = new Color(0f,   0.5f,  1f,   1f);
+
     private readonly List<RectTransform> tunnelLayers = new List<RectTransform>();
-    private readonly List<Image>          tunnelImages = new List<Image>();
+    private readonly List<Image>         tunnelImages = new List<Image>();
     private float tunnelProgress;
     private float tunnelAngle;
+
+
+
+
 
     // ---------------------------------------------
     //  UNITY
     // ---------------------------------------------
     private void Start()
     {
+        Time.timeScale   = 1f;
         Cursor.visible   = true;
         Cursor.lockState = CursorLockMode.None;
 
@@ -95,13 +100,9 @@ public class MainMenu : MonoBehaviour
             ApplyVolume();
         }
 
-        menuAudioSource = GetComponent<AudioSource>();
-        if (menuAudioSource != null)
-            menuAudioSource.volume = savedVolume;
-
         if (continueButton != null)
         {
-            bool hasSave = PlayerPrefs.HasKey("SavedScene");
+            bool hasSave = HasValidSave(out _);
             continueButton.interactable = hasSave;
             if (!hasSave)
             {
@@ -113,7 +114,7 @@ public class MainMenu : MonoBehaviour
 
     private void Update()
     {
-        if (tunnelLayers.Count == 0) return;
+        if (tunnelLayers.Count == 0 || tunnelMinSize <= 0f || tunnelMaxSize <= 0f) return;
 
         tunnelProgress += Time.deltaTime * tunnelZoomSpeed;
         tunnelAngle    += Time.deltaTime * tunnelRotateSpeed;
@@ -255,7 +256,7 @@ public class MainMenu : MonoBehaviour
         CreateLabel(col1.transform, "1st Person (Exploration & Horror)",
             new Vector2(0f, 0.88f), new Vector2(1f, 0.98f), 22, true);
         CreateLabel(col1.transform,
-            "W, A, S, D  -  Move\nLeft Shift  -  Sprint\nLeft Ctrl  -  Crouch\nE  -  Interact\nF  -  Lighter\nTAB  -  Inventory\nESC  -  Pause Menu",
+            "W, A, S, D  -  Move\nLeft Shift  -  Sprint\nLeft Ctrl  -  Crouch\nE  -  Interact\nF  -  Lighter\nTAB  -  Objectives\nESC  -  Inventory / Pause Menu",
             new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.85f), 18, false);
 
         GameObject col2 = CreatePanel(controlsPanel.transform, "Col2",
@@ -263,7 +264,7 @@ public class MainMenu : MonoBehaviour
         CreateLabel(col2.transform, "3rd Person (Combat & Boss)",
             new Vector2(0f, 0.88f), new Vector2(1f, 0.98f), 22, true);
         CreateLabel(col2.transform,
-            "W, A, S, D  -  Move\nSpace  -  Jump\nLeft Shift  -  Sprint\nLeft Click  -  Light Attack Combo\nRight Click  -  Heavy Attack\nQ  -  Block / Defense\nTAB  -  Inventory\nESC  -  Pause Menu",
+            "W, A, S, D  -  Move\nSpace  -  Jump\nLeft Shift  -  Sprint\nLeft Click  -  Light Attack Combo\nRight Click  -  Heavy Attack\nQ  -  Block / Defense\nTAB  -  Objectives\nESC  -  Inventory / Pause Menu",
             new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.85f), 18, false);
 
         CreateButton(controlsPanel.transform, "Back to Options",
@@ -320,18 +321,26 @@ public class MainMenu : MonoBehaviour
 
     public void ContinueGame()
     {
-        if (PlayerPrefs.HasKey("SavedScene"))
+        if (HasValidSave(out string savedScene))
         {
             SaveSystem.loadSaveOnStart = true;
-            LoadingManager.Carregar(PlayerPrefs.GetString("SavedScene"));
+            LoadingManager.Carregar(savedScene);
         }
     }
 
-    public void QuitGame()    => Application.Quit();
+    public void QuitGame()     => Application.Quit();
     public void OpenOptions()  { mainPanel?.SetActive(false); controlsPanel?.SetActive(false); optionsPanel?.SetActive(true); }
     public void CloseOptions() { mainPanel?.SetActive(true);  optionsPanel?.SetActive(false);  PlayerPrefs.Save(); }
     public void OpenControls() { optionsPanel?.SetActive(false); controlsPanel?.SetActive(true); }
     public void CloseControls(){ controlsPanel?.SetActive(false); optionsPanel?.SetActive(true); }
+
+    private bool HasValidSave(out string savedScene)
+    {
+        savedScene = PlayerPrefs.GetString("SavedScene", "");
+        return !string.IsNullOrEmpty(savedScene)
+            && savedScene != "MainMenu"
+            && Application.CanStreamedLevelBeLoaded(savedScene);
+    }
 
     private void ApplySensitivity()
     {
@@ -350,8 +359,6 @@ public class MainMenu : MonoBehaviour
         AudioListener.volume = val;
         if (volumeValueText != null)
             volumeValueText.text = $"Master Volume: {Mathf.RoundToInt(val * 100f)}%";
-        if (menuAudioSource != null)
-            menuAudioSource.volume = val;
     }
 
     private GameObject CreatePanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Color color)

@@ -9,24 +9,9 @@ public class PatrolEnemyAI : MonoBehaviour
 
 
     // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
-    private enum State
-    {
-        Patrolling,
-        Chasing,
-        Searching,
-        Attacking
-    }
-
-
-
-
-    // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
     [Header("Patrol Settings")]
-
     public Transform[] waypoints;
     public float patrolSpeed = 3f;
 
@@ -42,7 +27,7 @@ public class PatrolEnemyAI : MonoBehaviour
     public float lookHoldDuration = 1.5f;
     public float searchMoveDistance = 4f;
 
-    [Header("Musica de Perseguicao")]
+    [Header("Chase Music")]
     public MusicManager musicManager;
     public AudioClip chaseMusic;
     public float chaseMusicVolume = 0.6f;
@@ -57,9 +42,32 @@ public class PatrolEnemyAI : MonoBehaviour
     public string speedParam = "Speed";
 
 
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private enum State
+    {
+        Patrolling,
+        Chasing,
+        Searching,
+        Attacking
+    }
+
+    private enum SearchSubState
+    {
+        GoingToLastPosition,
+        LookingAround,
+        MovingForward,
+    }
+
     private NavMeshAgent agent;
     private AudioSource chaseMusicSource;
+    private Coroutine musicFadeRoutine;
     private bool chaseMusicPlaying = false;
+    private bool musicManagerPaused = false;
     private int currentWaypointIndex = -1;
     private float nextAttackTime = 0f;
 
@@ -68,19 +76,15 @@ public class PatrolEnemyAI : MonoBehaviour
     private State currentState;
 
     private Vector3 lastPlayerPosition;
-
-    private enum SearchSubState
-    {
-        GoingToLastPosition,
-        LookingAround,
-        MovingForward,
-    }
     private SearchSubState searchSubState;
 
     private float targetLookAngle;
     private float lookHoldTimer;
+    private float searchMoveTimer;
     private int looksRemaining;
     private int searchPhase;
+
+    private bool AgentReady => agent != null && agent.enabled && agent.isOnNavMesh;
 
 
 
@@ -92,7 +96,7 @@ public class PatrolEnemyAI : MonoBehaviour
     void Start()
     {
         agent = GetComponent<NavMeshAgent>();
-        agent.speed = patrolSpeed;
+        if (agent != null) agent.speed = patrolSpeed;
 
         if (animator == null) animator = GetComponentInChildren<Animator>();
 
@@ -119,11 +123,35 @@ public class PatrolEnemyAI : MonoBehaviour
         HandleStateTransitions();
         UpdateStateBehavior();
 
-        if (animator != null)
-        {
+        if (animator != null && agent != null)
             animator.SetFloat(speedParam, agent.velocity.magnitude);
-        }
     }
+
+    void OnDisable()
+    {
+        CleanupChaseMusicImmediate();
+    }
+
+    void OnDestroy()
+    {
+        CleanupChaseMusicImmediate();
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(transform.position, detectionRadius);
+
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(transform.position, attackRange);
+
+        Gizmos.color = Color.green;
+        Vector3 leftBoundary = Quaternion.Euler(0f, -viewAngle / 2f, 0f) * transform.forward;
+        Vector3 rightBoundary = Quaternion.Euler(0f, viewAngle / 2f, 0f) * transform.forward;
+        Gizmos.DrawRay(transform.position + Vector3.up, leftBoundary * detectionRadius);
+        Gizmos.DrawRay(transform.position + Vector3.up, rightBoundary * detectionRadius);
+    }
+
 
 
 
@@ -163,8 +191,12 @@ public class PatrolEnemyAI : MonoBehaviour
             {
                 currentState = State.Searching;
                 searchSubState = SearchSubState.GoingToLastPosition;
-                agent.isStopped = false;
-                agent.SetDestination(lastPlayerPosition);
+                searchMoveTimer = 0f;
+                if (AgentReady)
+                {
+                    agent.isStopped = false;
+                    agent.SetDestination(lastPlayerPosition);
+                }
                 StopChaseMusic();
             }
         }
@@ -183,17 +215,19 @@ public class PatrolEnemyAI : MonoBehaviour
 
     void PatrolBehavior()
     {
+        if (!AgentReady) return;
+
         agent.speed = patrolSpeed;
         agent.isStopped = false;
 
-        if (!agent.pathPending && agent.remainingDistance < 0.5f)
-        {
+        if (!agent.pathPending && (!agent.hasPath || agent.remainingDistance < 0.5f))
             PickRandomWaypoint();
-        }
     }
 
     void ChaseBehavior()
     {
+        if (!AgentReady) return;
+
         agent.speed = chaseSpeed;
         agent.isStopped = false;
         agent.SetDestination(player.position);
@@ -203,19 +237,25 @@ public class PatrolEnemyAI : MonoBehaviour
     {
         switch (searchSubState)
         {
-
             case SearchSubState.GoingToLastPosition:
-                agent.speed = patrolSpeed * 1.2f;
-                agent.isStopped = false;
+                searchMoveTimer += Time.deltaTime;
+                if (AgentReady)
+                {
+                    agent.speed = patrolSpeed * 1.2f;
+                    agent.isStopped = false;
 
-                if (!agent.pathPending && agent.remainingDistance < 0.5f)
+                    bool arrived = !agent.pathPending && (!agent.hasPath || agent.remainingDistance < 0.5f);
+                    if (arrived || searchMoveTimer >= 8f)
+                        EnterLookAround(phase: 0);
+                }
+                else
                 {
                     EnterLookAround(phase: 0);
                 }
                 break;
 
             case SearchSubState.LookingAround:
-                agent.isStopped = true;
+                if (AgentReady) agent.isStopped = true;
 
                 float currentY = transform.eulerAngles.y;
                 float newY = Mathf.MoveTowardsAngle(currentY, targetLookAngle, lookRotateSpeed * Time.deltaTime);
@@ -240,7 +280,7 @@ public class PatrolEnemyAI : MonoBehaviour
                         }
                         else
                         {
-                            agent.isStopped = false;
+                            if (AgentReady) agent.isStopped = false;
                             currentState = State.Patrolling;
                             PickRandomWaypoint();
                         }
@@ -249,10 +289,17 @@ public class PatrolEnemyAI : MonoBehaviour
                 break;
 
             case SearchSubState.MovingForward:
-                agent.speed = patrolSpeed;
-                agent.isStopped = false;
+                searchMoveTimer += Time.deltaTime;
+                if (AgentReady)
+                {
+                    agent.speed = patrolSpeed;
+                    agent.isStopped = false;
 
-                if (!agent.pathPending && agent.remainingDistance < 0.5f)
+                    bool arrived = !agent.pathPending && (!agent.hasPath || agent.remainingDistance < 0.5f);
+                    if (arrived || searchMoveTimer >= 6f)
+                        EnterLookAround(phase: 1);
+                }
+                else
                 {
                     EnterLookAround(phase: 1);
                 }
@@ -281,11 +328,11 @@ public class PatrolEnemyAI : MonoBehaviour
     void TryMoveForward()
     {
         Vector3 forwardPos = transform.position + transform.forward * searchMoveDistance;
-        NavMeshHit hit;
 
-        if (NavMesh.SamplePosition(forwardPos, out hit, searchMoveDistance, NavMesh.AllAreas))
+        if (AgentReady && NavMesh.SamplePosition(forwardPos, out NavMeshHit hit, searchMoveDistance, NavMesh.AllAreas))
         {
             searchSubState = SearchSubState.MovingForward;
+            searchMoveTimer = 0f;
             agent.isStopped = false;
             agent.SetDestination(hit.position);
         }
@@ -297,8 +344,12 @@ public class PatrolEnemyAI : MonoBehaviour
 
     void AttackBehavior()
     {
-        agent.isStopped = false;
-        agent.SetDestination(player.position);
+        if (AgentReady)
+        {
+            agent.speed = chaseSpeed;
+            agent.isStopped = false;
+            agent.SetDestination(player.position);
+        }
 
         if (Time.time >= nextAttackTime)
         {
@@ -309,23 +360,40 @@ public class PatrolEnemyAI : MonoBehaviour
 
     void PickRandomWaypoint()
     {
-        if (waypoints.Length == 0) return;
+        if (!AgentReady || waypoints == null || waypoints.Length == 0) return;
 
-        if (waypoints.Length > 1)
+        int validCount = 0;
+        for (int i = 0; i < waypoints.Length; i++)
+            if (waypoints[i] != null) validCount++;
+
+        if (validCount == 0) return;
+
+        if (validCount > 1)
         {
             int nextIndex = currentWaypointIndex;
-            while (nextIndex == currentWaypointIndex)
+            int guard = 0;
+            while ((nextIndex == currentWaypointIndex || waypoints[nextIndex] == null) && guard < 32)
             {
                 nextIndex = Random.Range(0, waypoints.Length);
+                guard++;
             }
-            currentWaypointIndex = nextIndex;
+            if (waypoints[nextIndex] != null)
+                currentWaypointIndex = nextIndex;
         }
         else
         {
-            currentWaypointIndex = 0;
+            for (int i = 0; i < waypoints.Length; i++)
+            {
+                if (waypoints[i] != null)
+                {
+                    currentWaypointIndex = i;
+                    break;
+                }
+            }
         }
 
-        agent.SetDestination(waypoints[currentWaypointIndex].position);
+        if (currentWaypointIndex >= 0 && currentWaypointIndex < waypoints.Length && waypoints[currentWaypointIndex] != null)
+            agent.SetDestination(waypoints[currentWaypointIndex].position);
     }
 
     bool CanSeePlayer()
@@ -342,64 +410,97 @@ public class PatrolEnemyAI : MonoBehaviour
             Vector3 targetPos = player.position + Vector3.up * 1.5f;
 
             if (!Physics.Linecast(startPos, targetPos, obstacleMask))
-            {
                 return true;
-            }
         }
         return false;
     }
 
-    void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, detectionRadius);
-
-        Gizmos.color = Color.red;
-        Gizmos.DrawWireSphere(transform.position, attackRange);
-
-        Gizmos.color = Color.green;
-        Vector3 leftBoundary = Quaternion.Euler(0, -viewAngle / 2f, 0) * transform.forward;
-        Vector3 rightBoundary = Quaternion.Euler(0, viewAngle / 2f, 0) * transform.forward;
-        Gizmos.DrawRay(transform.position + Vector3.up, leftBoundary * detectionRadius);
-        Gizmos.DrawRay(transform.position + Vector3.up, rightBoundary * detectionRadius);
-    }
-
     void StartChaseMusic()
     {
-        if (chaseMusicPlaying || chaseMusic == null) return;
+        if (chaseMusicPlaying || chaseMusic == null || chaseMusicSource == null) return;
         chaseMusicPlaying = true;
 
-        if (musicManager != null) musicManager.PauseMusic();
+        if (musicFadeRoutine != null)
+        {
+            StopCoroutine(musicFadeRoutine);
+            musicFadeRoutine = null;
+        }
+
+        if (!musicManagerPaused && musicManager != null)
+        {
+            musicManager.PauseMusic();
+            musicManagerPaused = true;
+        }
 
         chaseMusicSource.clip = chaseMusic;
-        chaseMusicSource.volume = 0f;
-        chaseMusicSource.Play();
-        StartCoroutine(FadeChaseMusic(0f, chaseMusicVolume, chaseFadeDuration));
+        if (!chaseMusicSource.isPlaying)
+        {
+            chaseMusicSource.volume = 0f;
+            chaseMusicSource.Play();
+        }
+        musicFadeRoutine = StartCoroutine(FadeChaseMusic(chaseMusicSource.volume, chaseMusicVolume, chaseFadeDuration));
     }
 
     void StopChaseMusic()
     {
         if (!chaseMusicPlaying) return;
         chaseMusicPlaying = false;
-        StartCoroutine(FadeOutAndResume());
+
+        if (musicFadeRoutine != null)
+            StopCoroutine(musicFadeRoutine);
+
+        musicFadeRoutine = StartCoroutine(FadeOutAndResume());
+    }
+
+    void CleanupChaseMusicImmediate()
+    {
+        if (musicFadeRoutine != null)
+        {
+            StopCoroutine(musicFadeRoutine);
+            musicFadeRoutine = null;
+        }
+
+        chaseMusicPlaying = false;
+        if (chaseMusicSource != null && chaseMusicSource.isPlaying)
+            chaseMusicSource.Stop();
+
+        if (musicManagerPaused && musicManager != null)
+        {
+            musicManager.ResumeMusic();
+            musicManagerPaused = false;
+        }
     }
 
     System.Collections.IEnumerator FadeChaseMusic(float from, float to, float duration)
     {
+        if (duration <= 0f)
+        {
+            if (chaseMusicSource != null) chaseMusicSource.volume = to;
+            yield break;
+        }
+
         float elapsed = 0f;
         while (elapsed < duration)
         {
+            if (chaseMusicSource == null) yield break;
             elapsed += Time.deltaTime;
             chaseMusicSource.volume = Mathf.Lerp(from, to, elapsed / duration);
             yield return null;
         }
-        chaseMusicSource.volume = to;
+        if (chaseMusicSource != null) chaseMusicSource.volume = to;
     }
 
     System.Collections.IEnumerator FadeOutAndResume()
     {
-        yield return StartCoroutine(FadeChaseMusic(chaseMusicSource.volume, 0f, chaseFadeDuration));
-        chaseMusicSource.Stop();
-        if (musicManager != null) musicManager.ResumeMusic();
+        float startVol = chaseMusicSource != null ? chaseMusicSource.volume : 0f;
+        yield return FadeChaseMusic(startVol, 0f, chaseFadeDuration);
+
+        if (chaseMusicSource != null) chaseMusicSource.Stop();
+        if (musicManagerPaused && musicManager != null)
+        {
+            musicManager.ResumeMusic();
+            musicManagerPaused = false;
+        }
+        musicFadeRoutine = null;
     }
 }

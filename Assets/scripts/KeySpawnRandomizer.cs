@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class KeySpawnRandomizer : MonoBehaviour
@@ -10,7 +11,6 @@ public class KeySpawnRandomizer : MonoBehaviour
     //  INSPECTOR
     // ---------------------------------------------
     [Header("Key Spawn Points")]
-
     public GameObject[] keyObjects;
 
 
@@ -22,14 +22,23 @@ public class KeySpawnRandomizer : MonoBehaviour
     // ---------------------------------------------
     void Start()
     {
-        if (keyObjects.Length == 0) return;
+        if (keyObjects == null || keyObjects.Length == 0) return;
 
-        int randomIndex = Random.Range(0, keyObjects.Length);
-
+        List<GameObject> validKeys = new List<GameObject>();
         for (int i = 0; i < keyObjects.Length; i++)
         {
-            if (i != randomIndex && keyObjects[i] != null)
-                Destroy(keyObjects[i]);
+            if (keyObjects[i] != null)
+                validKeys.Add(keyObjects[i]);
+        }
+
+        if (validKeys.Count == 0) return;
+
+        int keepIndex = Random.Range(0, validKeys.Count);
+
+        for (int i = 0; i < validKeys.Count; i++)
+        {
+            if (i != keepIndex)
+                Destroy(validKeys[i]);
         }
     }
 }

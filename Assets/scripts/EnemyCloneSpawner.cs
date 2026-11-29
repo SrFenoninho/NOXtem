@@ -21,19 +21,37 @@ public class EnemyCloneSpawner : MonoBehaviour
 
     [Header("Particle Circle")]
     public float circleRadius = 1.2f;
-
     public Color particleColor = new Color(0.5f, 0f, 1f, 1f);
     public float particleSize = 0.2f;
+    [Range(5, 50)]
+    public int emissionRate = 30;
+
+
 
 
 
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
-    [Range(5, 50)]
-    public int emissionRate = 30;
-
     private ParticleSystem particles;
+    private Material runtimeMaterial;
+
+
+
+
+
+    // ---------------------------------------------
+    //  UNITY
+    // ---------------------------------------------
+    void OnDestroy()
+    {
+        if (runtimeMaterial != null)
+        {
+            Destroy(runtimeMaterial);
+            runtimeMaterial = null;
+        }
+    }
+
 
 
 
@@ -63,12 +81,15 @@ public class EnemyCloneSpawner : MonoBehaviour
                 ai.maxGeneration = maxGeneration;
                 ai.enemyPrefab = enemyPrefab;
                 ai.cloneSpawnerPrefab = cloneSpawnerPrefab;
-                ai.OnDeath += () => OnCloneDeath?.Invoke();
+                if (onCloneDeath != null)
+                    ai.OnDeath += onCloneDeath;
+                EnemyCombatManager.Register(ai);
             }
         }
 
         StartCoroutine(StopParticlesAfterDelay());
     }
+
 
 
 
@@ -128,12 +149,22 @@ public class EnemyCloneSpawner : MonoBehaviour
 
         var renderer = particles.GetComponent<ParticleSystemRenderer>();
         Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        if (particleShader == null) particleShader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+        if (particleShader == null) particleShader = Shader.Find("Sprites/Default");
 
         if (particleShader != null)
         {
-            renderer.material = new Material(particleShader);
-            if (renderer.material.HasProperty("_Mode")) renderer.material.SetFloat("_Mode", 2);
+            runtimeMaterial = new Material(particleShader);
+            if (runtimeMaterial.HasProperty("_Surface"))
+            {
+                runtimeMaterial.SetFloat("_Surface", 1f);
+                runtimeMaterial.SetFloat("_Blend", 0f);
+                runtimeMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                runtimeMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                runtimeMaterial.SetFloat("_ZWrite", 0f);
+                runtimeMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                runtimeMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            }
+            renderer.material = runtimeMaterial;
         }
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
 

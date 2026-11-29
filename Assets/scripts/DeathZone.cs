@@ -26,15 +26,16 @@ public class DeathZone : MonoBehaviour
 
         if (other.CompareTag("Player"))
         {
-            Teleport(other.gameObject);
+            CharacterController cc = other.GetComponentInParent<CharacterController>();
+            Teleport(cc != null ? cc.gameObject : other.gameObject);
             return;
         }
 
-        if (other.GetComponent<EnemyAI>() != null)
-        {
-            Teleport(other.gameObject);
-        }
+        EnemyAI enemy = other.GetComponentInParent<EnemyAI>();
+        if (enemy != null)
+            Teleport(enemy.gameObject);
     }
+
 
 
 
@@ -44,6 +45,8 @@ public class DeathZone : MonoBehaviour
     // ---------------------------------------------
     void Teleport(GameObject obj)
     {
+        if (obj == null || respawnPoint == null) return;
+
         CharacterController cc = obj.GetComponent<CharacterController>();
         if (cc != null)
         {
@@ -54,6 +57,19 @@ public class DeathZone : MonoBehaviour
         else
         {
             obj.transform.position = respawnPoint.position;
+        }
+
+        FPMove fpMove = obj.GetComponent<FPMove>();
+        if (fpMove != null) fpMove.ResetVelocity();
+
+        TPMove tpMove = obj.GetComponent<TPMove>();
+        if (tpMove != null) tpMove.ResetVelocity();
+
+        Rigidbody rb = obj.GetComponent<Rigidbody>();
+        if (rb != null && !rb.isKinematic)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
         }
     }
 }

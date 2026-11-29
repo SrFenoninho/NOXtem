@@ -11,21 +11,41 @@ public class BossVFX : MonoBehaviour
     // ---------------------------------------------
     [Header("Area Effect Particle System")]
     public Color aoeParticleColor = Color.gray;
-
     public Texture aoeParticleTexture;
+    [Range(0.5f, 5f)]
+    public float aoeParticleSize = 2.0f;
+
+
 
 
 
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
-    [Range(0.5f, 5f)]
-    public float aoeParticleSize = 2.0f;
-
     private ParticleSystem aoeParticles;
-    private float jumpAttackRadius = 6f; 
+    private Material runtimeMaterial;
+    private float jumpAttackRadius = 6f;
+    private Coroutine shakeRoutine;
+    private Camera shakingCam;
+    private Vector3 shakeOriginalPos;
 
-    private BossController boss;
+
+
+
+
+    // ---------------------------------------------
+    //  UNITY
+    // ---------------------------------------------
+    private void OnDestroy()
+    {
+        StopCameraShake();
+
+        if (runtimeMaterial != null)
+        {
+            Destroy(runtimeMaterial);
+            runtimeMaterial = null;
+        }
+    }
 
 
 
@@ -36,15 +56,12 @@ public class BossVFX : MonoBehaviour
     // ---------------------------------------------
     public void Initialize(BossController controller)
     {
-        boss = controller;
         BossCombat combat = GetComponent<BossCombat>();
-        if(combat != null) jumpAttackRadius = combat.jumpAttackRadius;
+        if (combat != null) jumpAttackRadius = combat.jumpAttackRadius;
 
         CreateAoeParticleSystem();
-        if (aoeParticles != null) 
-        {
+        if (aoeParticles != null)
             aoeParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        }
     }
 
     public void PlayAoeParticles()
@@ -54,7 +71,8 @@ public class BossVFX : MonoBehaviour
 
     public void TriggerCameraShake(float duration, float magnitude)
     {
-        StartCoroutine(ShakeCamera(duration, magnitude));
+        StopCameraShake();
+        shakeRoutine = StartCoroutine(ShakeCamera(duration, magnitude));
     }
 
 
@@ -64,38 +82,67 @@ public class BossVFX : MonoBehaviour
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
+    private void StopCameraShake()
+    {
+        if (shakeRoutine != null)
+        {
+            StopCoroutine(shakeRoutine);
+            shakeRoutine = null;
+        }
+
+        if (shakingCam != null)
+        {
+            if (shakingCam.GetComponent<OrbitCam>() == null)
+                shakingCam.transform.localPosition = shakeOriginalPos;
+            shakingCam = null;
+        }
+    }
+
     private IEnumerator ShakeCamera(float duration, float magnitude)
     {
         Camera mainCam = Camera.main;
-        if(mainCam == null) yield break;
+        if (mainCam == null) yield break;
 
-        Vector3 originalPos = mainCam.transform.localPosition;
+        bool isOrbitCam = mainCam.GetComponent<OrbitCam>() != null;
+        shakingCam = mainCam;
+        shakeOriginalPos = mainCam.transform.localPosition;
         float elapsed = 0.0f;
 
         while (elapsed < duration)
         {
+            if (mainCam == null) yield break;
+
             float x = Random.Range(-1f, 1f) * magnitude;
             float y = Random.Range(-1f, 1f) * magnitude;
 
-            mainCam.transform.localPosition = new Vector3(originalPos.x + x, originalPos.y + y, originalPos.z);
+            if (isOrbitCam)
+                mainCam.transform.position += mainCam.transform.right * x + mainCam.transform.up * y;
+            else
+                mainCam.transform.localPosition = new Vector3(shakeOriginalPos.x + x, shakeOriginalPos.y + y, shakeOriginalPos.z);
+
             elapsed += Time.deltaTime;
             yield return null;
         }
-        mainCam.transform.localPosition = originalPos;
+
+        if (mainCam != null && !isOrbitCam)
+            mainCam.transform.localPosition = shakeOriginalPos;
+
+        shakingCam = null;
+        shakeRoutine = null;
     }
 
     private void CreateAoeParticleSystem()
     {
         GameObject particleObj = new GameObject("AoeParticles");
         particleObj.transform.SetParent(transform);
-        particleObj.transform.localPosition = new Vector3(0, 0.5f, 0); 
+        particleObj.transform.localPosition = new Vector3(0, 0.5f, 0);
 
         aoeParticles = particleObj.AddComponent<ParticleSystem>();
 
         var main = aoeParticles.main;
         main.startColor = aoeParticleColor;
         main.startSize = aoeParticleSize;
-        main.startSpeed = 15f; 
+        main.startSpeed = 15f;
         main.startLifetime = 1.5f;
         main.maxParticles = 80;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
@@ -109,7 +156,7 @@ public class BossVFX : MonoBehaviour
         var shape = aoeParticles.shape;
         shape.enabled = true;
         shape.shapeType = ParticleSystemShapeType.Hemisphere;
-        shape.radius = jumpAttackRadius * 0.8f; 
+        shape.radius = jumpAttackRadius * 0.8f;
 
         var sizeOverLifetime = aoeParticles.sizeOverLifetime;
         sizeOverLifetime.enabled = true;
@@ -130,7 +177,7 @@ public class BossVFX : MonoBehaviour
             },
             new GradientAlphaKey[] {
                 new GradientAlphaKey(0f, 0f),
-                new GradientAlphaKey(1f, 0.8f),
+                new GradientAlphaKey(1f, 0.15f),
                 new GradientAlphaKey(1f, 0.8f),
                 new GradientAlphaKey(0f, 1f)
             }
@@ -139,21 +186,37 @@ public class BossVFX : MonoBehaviour
 
         var renderer = aoeParticles.GetComponent<ParticleSystemRenderer>();
         Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        if (particleShader == null) particleShader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+        if (particleShader == null) particleShader = Shader.Find("Sprites/Default");
 
-        renderer.material = new Material(particleShader);
-        if (aoeParticleTexture != null)
+        if (particleShader != null)
         {
-            if (renderer.material.HasProperty("_BaseMap")) renderer.material.SetTexture("_BaseMap", aoeParticleTexture);
-            else renderer.material.mainTexture = aoeParticleTexture;
-        }
+            runtimeMaterial = new Material(particleShader);
+            if (runtimeMaterial.HasProperty("_Surface"))
+            {
+                runtimeMaterial.SetFloat("_Surface", 1f);
+                runtimeMaterial.SetFloat("_Blend", 0f);
+                runtimeMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                runtimeMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                runtimeMaterial.SetFloat("_ZWrite", 0f);
+                runtimeMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                runtimeMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            }
 
-        if (renderer.material.HasProperty("_BaseColor"))
-            renderer.material.SetColor("_BaseColor", aoeParticleColor);
-        else if (renderer.material.HasProperty("_TintColor"))
-            renderer.material.SetColor("_TintColor", aoeParticleColor);
-        else if (renderer.material.HasProperty("_Color"))
-            renderer.material.color = aoeParticleColor;
+            if (aoeParticleTexture != null)
+            {
+                if (runtimeMaterial.HasProperty("_BaseMap")) runtimeMaterial.SetTexture("_BaseMap", aoeParticleTexture);
+                else runtimeMaterial.mainTexture = aoeParticleTexture;
+            }
+
+            if (runtimeMaterial.HasProperty("_BaseColor"))
+                runtimeMaterial.SetColor("_BaseColor", aoeParticleColor);
+            else if (runtimeMaterial.HasProperty("_TintColor"))
+                runtimeMaterial.SetColor("_TintColor", aoeParticleColor);
+            else if (runtimeMaterial.HasProperty("_Color"))
+                runtimeMaterial.color = aoeParticleColor;
+
+            renderer.material = runtimeMaterial;
+        }
 
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
     }

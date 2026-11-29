@@ -41,7 +41,8 @@ public class BossState_MeleeAttack : IBossState
     private IEnumerator AttackRoutine(BossController boss)
     {
         boss.movement.StopMovement();
-        boss.movement.LookAt(boss.playerTarget.position);
+        if (boss.playerTarget != null)
+            boss.movement.LookAt(boss.playerTarget.position);
 
         boss.combat.TriggerMeleeAnim();
 

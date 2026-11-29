@@ -10,34 +10,34 @@ public class LeverSystem : MonoBehaviour
     // ---------------------------------------------
     //  INSPECTOR
     // ---------------------------------------------
-    public static LeverSystem Instance { get; private set; }
+    [Header("Levers")]
+    [Tooltip("Drag the scene Lever objects here")]
+    public Lever[] levers;
 
-    [Header("Alavancas")]
+    [Header("Room Lights")]
+    [Tooltip("Unity lights that turn on when all levers are activated")]
+    public Light[] roomLights;
+
+    [Header("Audio")]
+    public AudioClip powerOnSound;
+
+    [Header("UI")]
+    public UnityEngine.UI.Text messageText;
+
+    [Header("Update Objective (When All Completed)")]
+    public bool updateObjectiveOnRestore = false;
+    [TextArea] public string nextObjectiveText = "Power restored, move forward.";
+
+
 
 
 
     // ---------------------------------------------
     //  PRIVATE STATE
     // ---------------------------------------------
-    [Tooltip("Arrastar aqui os 3 objetos Lever da cena")]
-    public Lever[] levers;
-
-    [Header("Luzes da Sala")]
-    [Tooltip("Luzes Unity que acendem quando as 3 alavancas estiverem ativas")]
-    public Light[] roomLights;
-
-    [Header("Audio")]
-    public AudioClip powerOnSound;
+    public static LeverSystem Instance { get; private set; }
 
     private AudioSource audioSource;
-
-    [Header("UI")]
-    public UnityEngine.UI.Text messageText;
-
-    [Header("Atualizar Objetivo (Ao Completar Todas)")]
-    public bool updateObjectiveOnRestore = false;
-    [TextArea] public string nextObjectiveText = "Energia restaurada, segue em frente.";
-
     private int leversActivated = 0;
     private bool powerRestored = false;
 
@@ -64,7 +64,13 @@ public class LeverSystem : MonoBehaviour
         if (audioSource == null)
             audioSource = gameObject.AddComponent<AudioSource>();
 
-        SetRoomLights(false);
+        SetRoomLights(false, includeCeilingLights: true);
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
     }
 
 
@@ -76,7 +82,7 @@ public class LeverSystem : MonoBehaviour
     // ---------------------------------------------
     public void OnLeverActivated()
     {
-        if (powerRestored) return;
+        if (powerRestored || levers == null || levers.Length == 0) return;
 
         leversActivated++;
 
@@ -84,6 +90,7 @@ public class LeverSystem : MonoBehaviour
 
         if (messageText != null)
         {
+            CancelInvoke(nameof(ClearMessage));
             messageText.text = remaining > 0
                 ? $"Generators activated: {leversActivated}/{levers.Length}"
                 : "";
@@ -94,6 +101,9 @@ public class LeverSystem : MonoBehaviour
         if (leversActivated >= levers.Length)
             RestorePower();
     }
+
+    public bool IsPowerRestored() => powerRestored;
+
 
 
 
@@ -108,24 +118,24 @@ public class LeverSystem : MonoBehaviour
         if (powerOnSound != null && audioSource != null)
             audioSource.PlayOneShot(powerOnSound);
 
-        SetRoomLights(true);
+        bool hasDarknessManager = DarknessManager.Instance != null;
+        SetRoomLights(true, includeCeilingLights: !hasDarknessManager);
 
-        if (DarknessManager.Instance != null)
+        if (hasDarknessManager)
             DarknessManager.Instance.OnPowerRestored();
 
         if (messageText != null)
         {
+            CancelInvoke(nameof(ClearMessage));
             messageText.text = "Power restored!";
             Invoke(nameof(ClearMessage), 4f);
         }
-        if (updateObjectiveOnRestore && !string.IsNullOrEmpty(nextObjectiveText))
-        {
-            ObjectiveManager.Instance?.ShowObjective(nextObjectiveText);
-        }
 
+        if (updateObjectiveOnRestore && !string.IsNullOrEmpty(nextObjectiveText))
+            ObjectiveManager.Instance?.ShowObjective(nextObjectiveText);
     }
 
-    void SetRoomLights(bool on)
+    void SetRoomLights(bool on, bool includeCeilingLights)
     {
         if (roomLights != null)
         {
@@ -133,17 +143,14 @@ public class LeverSystem : MonoBehaviour
                 if (l != null) l.enabled = on;
         }
 
-        CeilingLight[] ceilingLights = Object.FindFirstObjectByType<CeilingLight>() != null 
-            ? Object.FindObjectsByType<CeilingLight>(FindObjectsSortMode.None) 
-            : new CeilingLight[0];
+        if (!includeCeilingLights) return;
 
+        CeilingLight[] ceilingLights = Object.FindObjectsByType<CeilingLight>(FindObjectsSortMode.None);
         foreach (CeilingLight cLight in ceilingLights)
         {
-            if (cLight != null)
-            {
-                if (on) cLight.TurnOn();
-                else cLight.TurnOff();
-            }
+            if (cLight == null) continue;
+            if (on) cLight.TurnOn();
+            else if (!cLight.startPowered) cLight.TurnOff();
         }
     }
 
@@ -152,6 +159,4 @@ public class LeverSystem : MonoBehaviour
         if (messageText != null)
             messageText.text = "";
     }
-
-    public bool IsPowerRestored() => powerRestored;
 }

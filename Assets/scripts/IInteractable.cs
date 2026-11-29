@@ -6,7 +6,7 @@ public interface IInteractable
 
 
     // ---------------------------------------------
-    //  PRIVATE METHODS
+    //  PUBLIC METHODS
     // ---------------------------------------------
     void Interact(GameObject player);
     string GetInteractMessage();

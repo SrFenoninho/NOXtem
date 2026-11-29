@@ -12,15 +12,9 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
     //  INSPECTOR
     // ---------------------------------------------
     [Header("Minigame UI")]
-
     public GameObject minigameUI;
     public Image radialImage;
 
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
     [Tooltip("Drag the crosshair here to hide it during the minigame")]
     public RawImage crosshairUI;
 
@@ -29,28 +23,42 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
     public int pullsRequired = 3;
     [UnityEngine.Serialization.FormerlySerializedAs("velocidadeInicial")]
     public float initialSpeed = 0.5f;
+    [UnityEngine.Serialization.FormerlySerializedAs("winZonaInicio")]
     public float winZoneStart = 0.8f;
+    [UnityEngine.Serialization.FormerlySerializedAs("winZonaFim")]
     public float winZoneEnd = 0.95f;
 
     [Header("Result (Gate)")]
     [UnityEngine.Serialization.FormerlySerializedAs("portaoParaSubir")]
     public Transform gateToRaise;
+    [UnityEngine.Serialization.FormerlySerializedAs("alturaSubida")]
     public float raiseHeight = 4f;
+    [UnityEngine.Serialization.FormerlySerializedAs("tempoDeSubida")]
     public float raiseTime = 4f;
 
     [Header("Audio")]
     public AudioSource audioSource;
+    [UnityEngine.Serialization.FormerlySerializedAs("somPuxarAcerto")]
     public AudioClip pullSuccessSound;
+    [UnityEngine.Serialization.FormerlySerializedAs("somPuxarErro")]
     public AudioClip pullFailSound;
+    [UnityEngine.Serialization.FormerlySerializedAs("somMotorLigado")]
     public AudioClip engineOnSound;
 
 
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
     private bool isPlaying = false;
     private bool isSolved = false;
     private float wheelProgress = 0f;
     private int pullsDone = 0;
     private float currentSpeed;
     private float wheelDirection = 1f;
+    private FPMove activeFpMove;
 
 
 
@@ -62,9 +70,48 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
     private void Start()
     {
         if (minigameUI != null)
-        {
             minigameUI.SetActive(false);
+    }
+
+    private void Update()
+    {
+        if (!isPlaying) return;
+
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            CancelMinigame();
+            return;
         }
+
+        wheelProgress += Time.unscaledDeltaTime * currentSpeed * wheelDirection;
+
+        if (wheelProgress >= 1.0f)
+        {
+            wheelProgress = 1.0f;
+            wheelDirection = -1f;
+        }
+        else if (wheelProgress <= 0f)
+        {
+            wheelProgress = 0f;
+            wheelDirection = 1f;
+        }
+
+        if (radialImage != null)
+            radialImage.fillAmount = wheelProgress;
+
+        if (Input.GetMouseButtonDown(0))
+        {
+            if (wheelProgress >= winZoneStart && wheelProgress <= winZoneEnd)
+                RegisterSuccess();
+            else
+                RegisterFail();
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (isPlaying)
+            CancelMinigame();
     }
 
 
@@ -77,6 +124,17 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
     public void Interact(GameObject interactor)
     {
         if (isSolved || isPlaying) return;
+        if (minigameUI == null || radialImage == null) return;
+
+        activeFpMove = interactor != null ? interactor.GetComponentInParent<FPMove>() : null;
+        if (activeFpMove == null)
+            activeFpMove = FindFirstObjectByType<FPMove>();
+
+        if (activeFpMove != null)
+        {
+            activeFpMove.inputBlocked = true;
+            activeFpMove.cameraBlocked = true;
+        }
 
         GameStateManager.Instance?.PushState(GameState.Minigame);
         minigameUI.SetActive(true);
@@ -95,35 +153,6 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
     }
 
     public string GetInteractMessage() => isSolved ? "Generator On" : "Start Generator";
-
-
-    private void Update()
-    {
-        if (!isPlaying) return;
-
-        wheelProgress += Time.unscaledDeltaTime * currentSpeed * wheelDirection;
-
-        if (wheelProgress >= 1.0f)
-        {
-            wheelProgress = 1.0f;
-            wheelDirection = -1f;
-        }
-        else if (wheelProgress <= 0f)
-        {
-            wheelProgress = 0f;
-            wheelDirection = 1f;
-        }
-
-        radialImage.fillAmount = wheelProgress;
-
-        if (Input.GetMouseButtonDown(0))
-        {
-            if (wheelProgress >= winZoneStart && wheelProgress <= winZoneEnd)
-                RegisterSuccess();
-            else
-                RegisterFail();
-        }
-    }
 
 
 
@@ -154,18 +183,49 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
             audioSource.PlayOneShot(pullFailSound);
     }
 
+    private void CancelMinigame()
+    {
+        if (!isPlaying) return;
+
+        isPlaying = false;
+
+        if (minigameUI != null)
+            minigameUI.SetActive(false);
+
+        if (crosshairUI != null)
+            crosshairUI.enabled = true;
+
+        if (activeFpMove != null)
+        {
+            activeFpMove.inputBlocked = false;
+            activeFpMove.cameraBlocked = false;
+            activeFpMove = null;
+        }
+
+        Time.timeScale = 1f;
+        GameStateManager.Instance?.PopState();
+    }
+
     private void WinMinigame()
     {
         isPlaying = false;
         isSolved = true;
 
-        minigameUI.SetActive(false);
-        GameStateManager.Instance?.PopState();
+        if (minigameUI != null)
+            minigameUI.SetActive(false);
 
         if (crosshairUI != null)
             crosshairUI.enabled = true;
 
+        if (activeFpMove != null)
+        {
+            activeFpMove.inputBlocked = false;
+            activeFpMove.cameraBlocked = false;
+            activeFpMove = null;
+        }
+
         Time.timeScale = 1f;
+        GameStateManager.Instance?.PopState();
 
         if (audioSource != null && engineOnSound != null)
             audioSource.PlayOneShot(engineOnSound);
@@ -178,6 +238,13 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
     {
         Vector3 startPos = gateToRaise.position;
         Vector3 targetPos = startPos + new Vector3(0, raiseHeight, 0);
+
+        if (raiseTime <= 0f)
+        {
+            gateToRaise.position = targetPos;
+            yield break;
+        }
+
         float elapsed = 0f;
 
         while (elapsed < raiseTime)

@@ -40,8 +40,8 @@ public class BossState_Phase1_Cautious : IBossState
 
         reevaluateTimer += Time.deltaTime;
 
-        bool reachedDestination = hasTarget && agent != null && agent.enabled && agent.isOnNavMesh && 
-                                  !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.5f;
+        bool reachedDestination = hasTarget && agent != null && agent.enabled && agent.isOnNavMesh &&
+                                  agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.5f;
 
         if (!hasTarget || reachedDestination || reevaluateTimer > 4.5f)
         {

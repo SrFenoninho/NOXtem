@@ -13,37 +13,36 @@ public class Lever : MonoBehaviour, IInteractable
     [Header("Lever Settings")]
     public string leverID = "Lever_A";
 
-    [Header("Animacao")]
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
-    [Tooltip("Transform da parte visual que roda ao ativar (ex: o braco da alavanca)")]
-
+    [Header("Animation")]
+    [Tooltip("Transform of the visual part that rotates on activation (e.g. lever arm)")]
     public Transform leverArm;
-
     public Vector3 activatedRotation = new Vector3(-60f, 0f, 0f);
     public float animationSpeed = 5f;
 
     [Header("Audio")]
     public AudioClip leverSound;
-    private AudioSource audioSource;
 
     [Header("UI")]
     public Text messageText;
 
-    [Header("Atualizar Objetivo (Opcional)")]
+    [Header("Update Objective (Optional)")]
     public bool updateObjectiveOnInteract = false;
     [TextArea] public string nextObjectiveText = "";
 
     [Header("Glow Settings")]
     public bool enableGlow = true;
 
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private AudioSource audioSource;
     private bool isActivated = false;
+    private bool isAnimating = false;
     private Quaternion targetRotation;
-    private Quaternion defaultRotation;
     private GlowEmitter leverGlow;
 
 
@@ -60,10 +59,7 @@ public class Lever : MonoBehaviour, IInteractable
             audioSource = gameObject.AddComponent<AudioSource>();
 
         if (leverArm != null)
-        {
-            defaultRotation = leverArm.localRotation;
-            targetRotation = defaultRotation;
-        }
+            targetRotation = leverArm.localRotation;
 
         if (enableGlow)
         {
@@ -73,15 +69,24 @@ public class Lever : MonoBehaviour, IInteractable
                 leverGlow = gameObject.AddComponent<GlowEmitter>();
                 leverGlow.glowColor = Color.white;
             }
+            leverGlow.EnableGlow();
         }
     }
 
     void Update()
     {
-        if (leverArm != null)
-            leverArm.localRotation = Quaternion.Lerp(
-                leverArm.localRotation, targetRotation, Time.deltaTime * animationSpeed);
+        if (!isAnimating || leverArm == null) return;
+
+        leverArm.localRotation = Quaternion.Lerp(
+            leverArm.localRotation, targetRotation, Time.deltaTime * animationSpeed);
+
+        if (Quaternion.Angle(leverArm.localRotation, targetRotation) < 0.05f)
+        {
+            leverArm.localRotation = targetRotation;
+            isAnimating = false;
+        }
     }
+
 
 
 
@@ -105,6 +110,7 @@ public class Lever : MonoBehaviour, IInteractable
 
 
 
+
     // ---------------------------------------------
     //  PRIVATE METHODS
     // ---------------------------------------------
@@ -113,7 +119,10 @@ public class Lever : MonoBehaviour, IInteractable
         isActivated = true;
 
         if (leverArm != null)
+        {
             targetRotation = Quaternion.Euler(activatedRotation);
+            isAnimating = true;
+        }
 
         if (leverSound != null && audioSource != null)
             audioSource.PlayOneShot(leverSound);
@@ -125,9 +134,6 @@ public class Lever : MonoBehaviour, IInteractable
             LeverSystem.Instance.OnLeverActivated();
 
         if (updateObjectiveOnInteract && !string.IsNullOrEmpty(nextObjectiveText))
-        {
             ObjectiveManager.Instance?.ShowObjective(nextObjectiveText);
-        }
-
     }
 }

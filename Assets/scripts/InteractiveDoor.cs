@@ -20,37 +20,39 @@ public class InteractiveDoor : MonoBehaviour, IInteractable
     public Transform destination;
 
     [Header("Camera Angle After Teleport")]
-
-
-
-    // ---------------------------------------------
-    //  PRIVATE STATE
-    // ---------------------------------------------
     [Range(0f, 360f)]
     public float cameraHorizontalAngle = 0f;
 
     [Header("UI")]
     public Text messageText;
 
-    [Header("audio")]
+    [Header("Audio")]
     public AudioClip doorLockedSound;
     public AudioClip doorOpenSound;
 
-    private AudioSource audioSource;
-
-    [Header("Agachamento & Delay")]
+    [Header("Crouch & Delay")]
     public bool forcePlayerToCrouch = false;
     public float crouchDelayBeforeTeleport = 0.5f;
 
-    [Header("Atualizar Objetivo (Opcional)")]
+    [Header("Update Objective (Optional)")]
     public bool updateObjectiveOnInteract = false;
     [TextArea] public string nextObjectiveText = "";
 
     [Header("Glow Settings")]
     public bool enableGlowWhenKeyAvailable = true;
 
+
+
+
+
+    // ---------------------------------------------
+    //  PRIVATE STATE
+    // ---------------------------------------------
+    private AudioSource audioSource;
     private GlowEmitter doorGlow;
     private bool hasGlowedThisRun = false;
+    private bool isTeleporting = false;
+    private bool hasUpdatedObjective = false;
 
 
 
@@ -67,6 +69,89 @@ public class InteractiveDoor : MonoBehaviour, IInteractable
 
         InitializeGlow();
     }
+
+
+
+
+
+    // ---------------------------------------------
+    //  PUBLIC METHODS
+    // ---------------------------------------------
+    public void OnKeyPickedUp(string keyName)
+    {
+        if (!isLocked) return;
+
+        if (keyName == requiredKeyName && !hasGlowedThisRun && enableGlowWhenKeyAvailable && doorGlow != null)
+        {
+            doorGlow.EnableGlow();
+            hasGlowedThisRun = true;
+        }
+    }
+
+    public string GetInteractMessage()
+    {
+        return isLocked
+            ? $"Press E to open door (Requires {requiredKeyName} key)"
+            : "Press E to open door";
+    }
+
+    public void Interact(GameObject player)
+    {
+        if (isTeleporting || player == null) return;
+
+        if (isLocked)
+        {
+            PlayerKeys playerKeys = player.GetComponentInParent<PlayerKeys>();
+            if (playerKeys != null && playerKeys.HasKey(requiredKeyName))
+            {
+                isLocked = false;
+
+                if (doorGlow != null && hasGlowedThisRun)
+                    doorGlow.DisableGlow();
+
+                OpenDoor(player);
+            }
+            else
+            {
+                if (messageText != null)
+                {
+                    CancelInvoke(nameof(ClearMessage));
+                    messageText.text = $"You need a {requiredKeyName} key.";
+                    Invoke(nameof(ClearMessage), 2f);
+                }
+
+                if (doorLockedSound != null && audioSource != null)
+                    audioSource.PlayOneShot(doorLockedSound);
+            }
+        }
+        else
+        {
+            OpenDoor(player);
+        }
+    }
+
+    public void OpenDoor(GameObject player)
+    {
+        if (isTeleporting || player == null || destination == null) return;
+
+        if (doorOpenSound != null && audioSource != null)
+            audioSource.PlayOneShot(doorOpenSound);
+
+        CharacterController controller = player.GetComponent<CharacterController>();
+        FPMove fpMove = player.GetComponent<FPMove>();
+
+        if (forcePlayerToCrouch && fpMove != null)
+        {
+            isTeleporting = true;
+            fpMove.ForceCrouch();
+            StartCoroutine(TeleportAfterDelay(player, controller, fpMove));
+        }
+        else
+        {
+            PerformTeleport(player, controller, fpMove);
+        }
+    }
+
 
 
 
@@ -88,86 +173,18 @@ public class InteractiveDoor : MonoBehaviour, IInteractable
         doorGlow.DisableGlow();
     }
 
-
-
-
-
-    // ---------------------------------------------
-    //  PUBLIC METHODS
-    // ---------------------------------------------
-    public void OnKeyPickedUp(string keyName)
-    {
-        if (keyName == requiredKeyName && !hasGlowedThisRun && enableGlowWhenKeyAvailable && doorGlow != null)
-        {
-            doorGlow.EnableGlow();
-            hasGlowedThisRun = true;
-        }
-    }
-
-    public string GetInteractMessage()
-    {
-        return isLocked
-            ? $"Press E to open door (Requires {requiredKeyName} key)"
-            : "Press E to open door";
-    }
-
-    public void Interact(GameObject player)
-    {
-        if (isLocked)
-        {
-            PlayerKeys playerKeys = player.GetComponent<PlayerKeys>();
-            if (playerKeys != null && playerKeys.HasKey(requiredKeyName))
-            {
-                isLocked = false;
-
-                if (doorGlow != null && hasGlowedThisRun)
-                    doorGlow.DisableGlow();
-
-                OpenDoor(player);
-            }
-            else
-            {
-                if (messageText != null)
-                {
-                    messageText.text = $"You need a {requiredKeyName} key.";
-                    Invoke(nameof(ClearMessage), 2f);
-                }
-
-                if (doorLockedSound != null && audioSource != null)
-                    audioSource.PlayOneShot(doorLockedSound);
-            }
-        }
-        else
-        {
-            OpenDoor(player);
-        }
-    }
-
-    public void OpenDoor(GameObject player)
-    {
-        if (destination == null) return;
-
-        if (doorOpenSound != null && audioSource != null)
-            audioSource.PlayOneShot(doorOpenSound);
-
-        CharacterController controller = player.GetComponent<CharacterController>();
-        FPMove fpMove = player.GetComponent<FPMove>();
-
-        if (forcePlayerToCrouch && fpMove != null)
-        {
-            fpMove.ForceCrouch();
-            StartCoroutine(TeleportAfterDelay(player, controller, fpMove));
-        }
-        else
-        {
-            PerformTeleport(player, controller, fpMove);
-        }
-    }
-
     IEnumerator TeleportAfterDelay(GameObject player, CharacterController controller, FPMove fpMove)
     {
         yield return new WaitForSeconds(crouchDelayBeforeTeleport);
+
+        if (player == null || destination == null)
+        {
+            isTeleporting = false;
+            yield break;
+        }
+
         PerformTeleport(player, controller, fpMove);
+        isTeleporting = false;
     }
 
     void PerformTeleport(GameObject player, CharacterController controller, FPMove fpMove)
@@ -188,21 +205,18 @@ public class InteractiveDoor : MonoBehaviour, IInteractable
         }
 
         if (fpMove != null)
-        {
-            var field = typeof(FPMove).GetField("xRotation",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            if (field != null)
-                field.SetValue(fpMove, 0f);
-        }
+            fpMove.ResetCameraPitch();
 
         if (messageText != null)
         {
+            CancelInvoke(nameof(ClearMessage));
             messageText.text = "Door opened";
             Invoke(nameof(ClearMessage), 2f);
         }
 
-        if (updateObjectiveOnInteract && !string.IsNullOrEmpty(nextObjectiveText))
+        if (updateObjectiveOnInteract && !hasUpdatedObjective && !string.IsNullOrEmpty(nextObjectiveText))
         {
+            hasUpdatedObjective = true;
             ObjectiveManager.Instance?.ShowObjective(nextObjectiveText);
         }
     }

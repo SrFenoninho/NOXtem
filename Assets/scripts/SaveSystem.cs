@@ -6,10 +6,10 @@ public static class SaveSystem
 
 
 
+
     // ---------------------------------------------
-    //  INSPECTOR
+    //  PRIVATE STATE
     // ---------------------------------------------
-    [UnityEngine.Serialization.FormerlySerializedAs("carregarSaveAoIniciar")]
     public static bool loadSaveOnStart = false;
 
 
@@ -22,7 +22,17 @@ public static class SaveSystem
     public static void SaveProgress()
     {
         string currentScene = SceneManager.GetActiveScene().name;
+        if (string.IsNullOrEmpty(currentScene) || currentScene == "MainMenu") return;
+
         PlayerPrefs.SetString("SavedScene", currentScene);
+
+        PlayerKeys playerKeys = Object.FindFirstObjectByType<PlayerKeys>();
+        if (playerKeys != null)
+        {
+            string joinedKeys = string.Join(",", playerKeys.GetKeys());
+            PlayerPrefs.SetString("PlayerKeys", joinedKeys);
+        }
+
         PlayerPrefs.Save();
     }
 
@@ -33,8 +43,12 @@ public static class SaveSystem
 
     public static void LimparSaveProgresso()
     {
+        loadSaveOnStart = false;
         PlayerPrefs.DeleteKey("SavedScene");
         PlayerPrefs.DeleteKey("PlayerKeys");
         PlayerPrefs.Save();
+
+        if (InventoryManager.Instance != null)
+            InventoryManager.Instance.ClearInventory();
     }
 }

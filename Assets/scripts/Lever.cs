@@ -31,6 +31,8 @@ public class Lever : MonoBehaviour, IInteractable
 
     [Header("Glow Settings")]
     public bool enableGlow = true;
+    [Tooltip("Optional EmersiveTextures reference. If empty, uses the one on this GameObject (or adds one at runtime).")]
+    public EmersiveTextures emersiveTextures;
 
 
 
@@ -43,7 +45,6 @@ public class Lever : MonoBehaviour, IInteractable
     private bool isActivated = false;
     private bool isAnimating = false;
     private Quaternion targetRotation;
-    private GlowEmitter leverGlow;
 
 
 
@@ -62,15 +63,7 @@ public class Lever : MonoBehaviour, IInteractable
             targetRotation = leverArm.localRotation;
 
         if (enableGlow)
-        {
-            leverGlow = GetComponent<GlowEmitter>();
-            if (leverGlow == null)
-            {
-                leverGlow = gameObject.AddComponent<GlowEmitter>();
-                leverGlow.glowColor = Color.white;
-            }
-            leverGlow.EnableGlow();
-        }
+            emersiveTextures = GlowEmitter.EnableEmersive(gameObject, emersiveTextures);
     }
 
     void Update()
@@ -127,8 +120,7 @@ public class Lever : MonoBehaviour, IInteractable
         if (leverSound != null && audioSource != null)
             audioSource.PlayOneShot(leverSound);
 
-        if (leverGlow != null)
-            leverGlow.DisableGlow();
+        emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
 
         if (LeverSystem.Instance != null)
             LeverSystem.Instance.OnLeverActivated();

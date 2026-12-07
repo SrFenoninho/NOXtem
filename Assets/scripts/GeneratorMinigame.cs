@@ -45,6 +45,10 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
     [UnityEngine.Serialization.FormerlySerializedAs("somMotorLigado")]
     public AudioClip engineOnSound;
 
+    [Header("Glow Settings")]
+    [Tooltip("Optional EmersiveTextures reference. If empty, uses the one on this GameObject if present.")]
+    public EmersiveTextures emersiveTextures;
+
 
 
 
@@ -54,6 +58,7 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
     // ---------------------------------------------
     private bool isPlaying = false;
     private bool isSolved = false;
+    private bool hadGlowBeforeMinigame = false;
     private float wheelProgress = 0f;
     private int pullsDone = 0;
     private float currentSpeed;
@@ -148,6 +153,11 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
         currentSpeed = initialSpeed;
         radialImage.fillAmount = 0f;
 
+        EmersiveTextures activeEmersive = emersiveTextures != null ? emersiveTextures : GetComponent<EmersiveTextures>();
+        hadGlowBeforeMinigame = activeEmersive != null && activeEmersive.enabled;
+        if (hadGlowBeforeMinigame)
+            emersiveTextures = GlowEmitter.DisableEmersive(gameObject, activeEmersive);
+
         Time.timeScale = 0f;
         isPlaying = true;
     }
@@ -204,12 +214,21 @@ public class GeneratorMinigame : MonoBehaviour, IInteractable
 
         Time.timeScale = 1f;
         GameStateManager.Instance?.PopState();
+
+        if (hadGlowBeforeMinigame)
+        {
+            emersiveTextures = GlowEmitter.EnableEmersive(gameObject, emersiveTextures);
+            hadGlowBeforeMinigame = false;
+        }
     }
 
     private void WinMinigame()
     {
         isPlaying = false;
         isSolved = true;
+        hadGlowBeforeMinigame = false;
+
+        emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
 
         if (minigameUI != null)
             minigameUI.SetActive(false);

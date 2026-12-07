@@ -24,6 +24,8 @@ public class FlowFreeTerminal : MonoBehaviour, IInteractable
 
     [Header("Glow Settings")]
     public bool enableGlow = true;
+    [Tooltip("Optional EmersiveTextures reference. If empty, uses the one on this GameObject (or adds one at runtime).")]
+    public EmersiveTextures emersiveTextures;
 
 
 
@@ -33,7 +35,6 @@ public class FlowFreeTerminal : MonoBehaviour, IInteractable
     //  PRIVATE STATE
     // ---------------------------------------------
     private bool isGameActive = false;
-    private GlowEmitter terminalGlow;
     private FPMove activeFpMove;
 
 
@@ -100,8 +101,8 @@ public class FlowFreeTerminal : MonoBehaviour, IInteractable
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
 
-        if (enableGlow && terminalGlow != null)
-            terminalGlow.EnableGlow();
+        if (enableGlow)
+            emersiveTextures = GlowEmitter.EnableEmersive(gameObject, emersiveTextures);
     }
 
     public void OnGameComplete()
@@ -109,6 +110,7 @@ public class FlowFreeTerminal : MonoBehaviour, IInteractable
         if (!isGameActive) return;
 
         isGameActive = false;
+        emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
 
         if (flowFreeUI != null)
             flowFreeUI.SetActive(false);
@@ -144,14 +146,7 @@ public class FlowFreeTerminal : MonoBehaviour, IInteractable
     {
         if (!enableGlow) return;
 
-        terminalGlow = GetComponent<GlowEmitter>();
-        if (terminalGlow == null)
-        {
-            terminalGlow = gameObject.AddComponent<GlowEmitter>();
-            terminalGlow.glowColor = Color.white;
-        }
-
-        terminalGlow.EnableGlow();
+        emersiveTextures = GlowEmitter.EnableEmersive(gameObject, emersiveTextures);
     }
 
     void OpenMinigame()
@@ -164,8 +159,7 @@ public class FlowFreeTerminal : MonoBehaviour, IInteractable
             activeFpMove.cameraBlocked = true;
         }
 
-        if (terminalGlow != null && enableGlow)
-            terminalGlow.DisableGlow();
+        emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
 
         if (flowFreeUI != null)
             flowFreeUI.SetActive(true);

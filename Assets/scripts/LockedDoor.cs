@@ -21,6 +21,11 @@ public class LockedDoor : MonoBehaviour
 
     [Header("Glow Settings")]
     public bool enableGlowWhenKeyAvailable = true;
+    [Tooltip("Optional EmersiveTextures reference. If empty, uses the one on this GameObject (or adds one at runtime).")]
+    public EmersiveTextures emersiveTextures;
+    [Range(0f, 20f)]
+    public float emissionIntensity = 2f;
+    public float pulseSpeed = 3f;
 
 
 
@@ -31,7 +36,6 @@ public class LockedDoor : MonoBehaviour
     // ---------------------------------------------
     private Rigidbody rb;
     private bool hasPlayedUnlockedSound = false;
-    private GlowEmitter doorGlow;
     private bool hasGlowedThisRun = false;
 
 
@@ -50,6 +54,13 @@ public class LockedDoor : MonoBehaviour
         InitializeGlow();
     }
 
+    void OnValidate()
+    {
+        if (!Application.isPlaying) return;
+        if (hasGlowedThisRun && isLocked && enableGlowWhenKeyAvailable && emersiveTextures != null && emersiveTextures.enabled)
+            emersiveTextures = GlowEmitter.EnableEmersive(gameObject, emersiveTextures, emissionIntensity, pulseSpeed);
+    }
+
     void OnTriggerEnter(Collider other)
     {
         if (!other.CompareTag("Player")) return;
@@ -62,8 +73,8 @@ public class LockedDoor : MonoBehaviour
                 isLocked = false;
                 if (rb != null) rb.isKinematic = false;
 
-                if (doorGlow != null && enableGlowWhenKeyAvailable)
-                    doorGlow.DisableGlow();
+                if (enableGlowWhenKeyAvailable)
+                    emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
 
                 if (messageText != null)
                 {
@@ -104,9 +115,9 @@ public class LockedDoor : MonoBehaviour
     {
         if (!isLocked) return;
 
-        if (keyName == requiredKeyID && doorGlow != null && enableGlowWhenKeyAvailable && !hasGlowedThisRun)
+        if (keyName == requiredKeyID && enableGlowWhenKeyAvailable && !hasGlowedThisRun)
         {
-            doorGlow.EnableGlow();
+            emersiveTextures = GlowEmitter.EnableEmersive(gameObject, emersiveTextures, emissionIntensity, pulseSpeed);
             hasGlowedThisRun = true;
         }
     }
@@ -122,14 +133,7 @@ public class LockedDoor : MonoBehaviour
     {
         if (!enableGlowWhenKeyAvailable) return;
 
-        doorGlow = GetComponent<GlowEmitter>();
-        if (doorGlow == null)
-        {
-            doorGlow = gameObject.AddComponent<GlowEmitter>();
-            doorGlow.glowColor = Color.white;
-        }
-
-        doorGlow.DisableGlow();
+        emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
     }
 
     void ClearMessage()

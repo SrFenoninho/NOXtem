@@ -15,6 +15,8 @@ public class ObjectiveTrigger : MonoBehaviour
 
     [Header("Glow Settings")]
     public bool enableGlow = true;
+    [Tooltip("Optional EmersiveTextures reference. If empty, uses the one on this GameObject (or adds one at runtime).")]
+    public EmersiveTextures emersiveTextures;
 
 
 
@@ -25,7 +27,6 @@ public class ObjectiveTrigger : MonoBehaviour
     // ---------------------------------------------
     private bool playerInside = false;
     private bool triggered = false;
-    private GlowEmitter triggerGlow;
 
 
 
@@ -37,15 +38,7 @@ public class ObjectiveTrigger : MonoBehaviour
     void Start()
     {
         if (enableGlow)
-        {
-            triggerGlow = GetComponent<GlowEmitter>();
-            if (triggerGlow == null)
-            {
-                triggerGlow = gameObject.AddComponent<GlowEmitter>();
-                triggerGlow.glowColor = Color.white;
-            }
-            triggerGlow.EnableGlow();
-        }
+            emersiveTextures = GlowEmitter.EnableEmersive(gameObject, emersiveTextures);
     }
 
     void Update()
@@ -87,8 +80,7 @@ public class ObjectiveTrigger : MonoBehaviour
         if (!string.IsNullOrEmpty(objectiveText))
             ObjectiveManager.Instance?.ShowObjective(objectiveText);
 
-        if (triggerGlow != null)
-            triggerGlow.DisableGlow();
+        emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
 
         Collider col = GetComponent<Collider>();
         if (col != null) col.enabled = false;

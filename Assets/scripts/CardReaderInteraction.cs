@@ -24,6 +24,8 @@ public class CardReaderInteraction : MonoBehaviour, IInteractable
 
     [Header("Glow Settings")]
     public bool enableGlow = true;
+    [Tooltip("Optional EmersiveTextures reference. If empty, uses the one on this GameObject (or adds one at runtime).")]
+    public EmersiveTextures emersiveTextures;
 
 
 
@@ -33,7 +35,6 @@ public class CardReaderInteraction : MonoBehaviour, IInteractable
     //  PRIVATE STATE
     // ---------------------------------------------
     private bool isUnlocked = false;
-    private GlowEmitter readerGlow;
 
 
 
@@ -58,8 +59,8 @@ public class CardReaderInteraction : MonoBehaviour, IInteractable
     {
         if (isUnlocked) return;
 
-        if (pickedKeyName == this.keyName && enableGlow && readerGlow != null)
-            readerGlow.EnableGlow();
+        if (pickedKeyName == this.keyName && enableGlow)
+            emersiveTextures = GlowEmitter.EnableEmersive(gameObject, emersiveTextures);
     }
 
     public string GetInteractMessage()
@@ -79,8 +80,7 @@ public class CardReaderInteraction : MonoBehaviour, IInteractable
             UnlockDoor();
             isUnlocked = true;
 
-            if (readerGlow != null && enableGlow)
-                readerGlow.DisableGlow();
+            emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
 
             if (messageText != null)
             {
@@ -115,13 +115,7 @@ public class CardReaderInteraction : MonoBehaviour, IInteractable
     {
         if (!enableGlow) return;
 
-        readerGlow = GetComponent<GlowEmitter>();
-        if (readerGlow == null)
-        {
-            readerGlow = gameObject.AddComponent<GlowEmitter>();
-            readerGlow.glowColor = Color.white;
-        }
-        readerGlow.DisableGlow();
+        emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
     }
 
     void UnlockDoor()

@@ -5929,6 +5929,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: db10ba0df08dda34e844a9c45645349f, type: 2}
+    - target: {fileID: 1770282782751593919, guid: aba2080e2c3e827489ac90e0ea8ea22e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 35.175
+      objectReference: {fileID: 0}
     - target: {fileID: 1817211570167489672, guid: aba2080e2c3e827489ac90e0ea8ea22e, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -9027,6 +9031,7 @@ MonoBehaviour:
   emissiveTexture: {fileID: 2800000, guid: 8c34c69fa0cfa77419366066e3fa79ca, type: 3}
   tintColor: {r: 1, g: 1, b: 1, a: 1}
   emissionIntensity: 2
+  fallbackToMainTexture: 0
   applyToChildren: 1
   enablePulse: 0
   pulseSpeed: 3
@@ -9585,6 +9590,7 @@ MonoBehaviour:
   emissiveTexture: {fileID: 2800000, guid: e65bd77eba98f87e99246c1d913b4bfc, type: 3}
   tintColor: {r: 1, g: 1, b: 1, a: 1}
   emissionIntensity: 10
+  fallbackToMainTexture: 0
   applyToChildren: 1
   enablePulse: 0
   pulseSpeed: 2
@@ -19035,6 +19041,14 @@ MonoBehaviour:
   lockedSound: {fileID: 8300000, guid: 57d5f58b31154df4384031cd90143772, type: 3}
   unlockedSound: {fileID: 8300000, guid: f35ebb3049c9d6d419f7988effdbef5c, type: 3}
   enableGlowWhenKeyAvailable: 0
+  emissiveTexture: {fileID: 0}
+  tintColor: {r: 1, g: 1, b: 1, a: 1}
+  emissionIntensity: 2
+  applyToChildren: 1
+  enablePulse: 1
+  pulseSpeed: 3
+  pulseMinScale: 0
+  pulseMaxScale: 3
 --- !u!59 &1436932967
 HingeJoint:
   m_ObjectHideFlags: 0
@@ -23269,6 +23283,7 @@ MonoBehaviour:
   emissiveTexture: {fileID: 2800000, guid: 8c34c69fa0cfa77419366066e3fa79ca, type: 3}
   tintColor: {r: 1, g: 1, b: 1, a: 1}
   emissionIntensity: 2
+  fallbackToMainTexture: 0
   applyToChildren: 1
   enablePulse: 0
   pulseSpeed: 3
@@ -23557,6 +23572,7 @@ MonoBehaviour:
   emissiveTexture: {fileID: 2800000, guid: 8c34c69fa0cfa77419366066e3fa79ca, type: 3}
   tintColor: {r: 1, g: 1, b: 1, a: 1}
   emissionIntensity: 2
+  fallbackToMainTexture: 0
   applyToChildren: 1
   enablePulse: 0
   pulseSpeed: 3
@@ -25704,6 +25720,7 @@ MonoBehaviour:
   emissiveTexture: {fileID: 2800000, guid: 8c34c69fa0cfa77419366066e3fa79ca, type: 3}
   tintColor: {r: 1, g: 1, b: 1, a: 1}
   emissionIntensity: 2
+  fallbackToMainTexture: 0
   applyToChildren: 1
   enablePulse: 0
   pulseSpeed: 3

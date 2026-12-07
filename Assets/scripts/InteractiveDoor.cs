@@ -40,6 +40,8 @@ public class InteractiveDoor : MonoBehaviour, IInteractable
 
     [Header("Glow Settings")]
     public bool enableGlowWhenKeyAvailable = true;
+    [Tooltip("Optional EmersiveTextures reference. If empty, uses the one on this GameObject (or adds one at runtime).")]
+    public EmersiveTextures emersiveTextures;
 
 
 
@@ -49,7 +51,6 @@ public class InteractiveDoor : MonoBehaviour, IInteractable
     //  PRIVATE STATE
     // ---------------------------------------------
     private AudioSource audioSource;
-    private GlowEmitter doorGlow;
     private bool hasGlowedThisRun = false;
     private bool isTeleporting = false;
     private bool hasUpdatedObjective = false;
@@ -81,9 +82,9 @@ public class InteractiveDoor : MonoBehaviour, IInteractable
     {
         if (!isLocked) return;
 
-        if (keyName == requiredKeyName && !hasGlowedThisRun && enableGlowWhenKeyAvailable && doorGlow != null)
+        if (keyName == requiredKeyName && !hasGlowedThisRun && enableGlowWhenKeyAvailable)
         {
-            doorGlow.EnableGlow();
+            emersiveTextures = GlowEmitter.EnableEmersive(gameObject, emersiveTextures);
             hasGlowedThisRun = true;
         }
     }
@@ -106,8 +107,7 @@ public class InteractiveDoor : MonoBehaviour, IInteractable
             {
                 isLocked = false;
 
-                if (doorGlow != null && hasGlowedThisRun)
-                    doorGlow.DisableGlow();
+                emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
 
                 OpenDoor(player);
             }
@@ -161,16 +161,9 @@ public class InteractiveDoor : MonoBehaviour, IInteractable
     // ---------------------------------------------
     void InitializeGlow()
     {
-        if (!enableGlowWhenKeyAvailable) return;
+        if (!enableGlowWhenKeyAvailable || !isLocked) return;
 
-        doorGlow = GetComponent<GlowEmitter>();
-        if (doorGlow == null)
-        {
-            doorGlow = gameObject.AddComponent<GlowEmitter>();
-            doorGlow.glowColor = Color.white;
-        }
-
-        doorGlow.DisableGlow();
+        emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
     }
 
     IEnumerator TeleportAfterDelay(GameObject player, CharacterController controller, FPMove fpMove)

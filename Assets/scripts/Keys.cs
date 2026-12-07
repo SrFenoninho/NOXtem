@@ -92,6 +92,8 @@ public class Keys : MonoBehaviour, IInteractable
         if (rotator != null)
             rotator.StopEffects();
 
+        GlowEmitter.DisableEmersive(gameObject);
+
         if (messageText != null)
         {
             transform.position = new Vector3(transform.position.x, transform.position.y - 1000f, transform.position.z);

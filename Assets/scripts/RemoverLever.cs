@@ -26,6 +26,10 @@ public class RemoverLever : MonoBehaviour, IInteractable
     public bool updateObjectiveOnInteract = false;
     [TextArea] public string nextObjectiveText = "";
 
+    [Header("Glow Settings")]
+    [Tooltip("Optional EmersiveTextures reference. If empty, uses the one on this GameObject if present.")]
+    public EmersiveTextures emersiveTextures;
+
 
 
 
@@ -93,6 +97,8 @@ public class RemoverLever : MonoBehaviour, IInteractable
     void Activate()
     {
         isActivated = true;
+
+        emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
 
         if (leverArm != null)
         {

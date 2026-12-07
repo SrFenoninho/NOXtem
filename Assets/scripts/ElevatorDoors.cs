@@ -38,6 +38,8 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
 
     [Header("Glow")]
     public bool enableGlow = true;
+    [Tooltip("Optional EmersiveTextures reference. If empty, uses the one on this GameObject (or adds one at runtime).")]
+    public EmersiveTextures emersiveTextures;
 
 
 
@@ -47,7 +49,6 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
     //  PRIVATE STATE
     // ---------------------------------------------
     private AudioSource audioSource;
-    private GlowEmitter glow;
     private bool isOpened = false;
     private Vector3 door1StartPos;
     private Vector3 door2StartPos;
@@ -82,8 +83,8 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
     {
         if (!isLocked || isOpened) return;
 
-        if (keyName == this.requiredKeyName && enableGlow && glow != null)
-            glow.EnableGlow();
+        if (keyName == this.requiredKeyName && enableGlow)
+            emersiveTextures = GlowEmitter.EnableEmersive(gameObject, emersiveTextures);
     }
 
     public string GetInteractMessage()
@@ -105,7 +106,7 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
             if (playerKeys != null && playerKeys.HasKey(requiredKeyName))
             {
                 isLocked = false;
-                if (glow != null && enableGlow) glow.DisableGlow();
+                emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
 
                 if (grantedSound != null && audioSource != null)
                     audioSource.PlayOneShot(grantedSound);
@@ -149,21 +150,18 @@ public class ElevatorDoors : MonoBehaviour, IInteractable
     {
         if (!enableGlow) return;
 
-        glow = GetComponent<GlowEmitter>();
-        if (glow == null)
-        {
-            glow = gameObject.AddComponent<GlowEmitter>();
-            glow.glowColor = Color.white;
-        }
-
-        if (isLocked) glow.DisableGlow();
-        else glow.EnableGlow();
+        if (isLocked)
+            emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
+        else
+            emersiveTextures = GlowEmitter.EnableEmersive(gameObject, emersiveTextures);
     }
 
     void OpenDoors()
     {
         if (isOpened) return;
         isOpened = true;
+
+        emersiveTextures = GlowEmitter.DisableEmersive(gameObject, emersiveTextures);
 
         if (openSound != null && audioSource != null)
             audioSource.PlayOneShot(openSound);
